@@ -1,0 +1,10 @@
+node_modules
+dist
+cdk.out
+*.log
+.env
+
+# avatar paketi (fotoðraflar repoya girmez)
+avatars/*
+!avatars/BENIOKU.md
+frontend/public/avatars/

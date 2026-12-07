@@ -1,0 +1,338 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AVATAR_IDS,
+  TIMING,
+  apply,
+  createRoom,
+  myView,
+  nightOrder,
+  roomView,
+  type Cmd,
+  type Role,
+  type Room,
+  type Settings,
+} from '../src';
+
+// --------------------------------------------------------- test yardımcıları
+
+class Game {
+  room: Room;
+  now = 1_000_000;
+  constructor(n: number, settings: Partial<Settings> = {}) {
+    this.room = createRoom('r1', 'Test', 'mod', this.now);
+    for (let i = 0; i < n; i++) {
+      this.do({ t: 'requestJoin', pid: `p${i}`, name: `Oyuncu${i}`, avatar: AVATAR_IDS[i] });
+      this.do({ t: 'approve', by: 'mod', pid: `p${i}` });
+    }
+    if (Object.keys(settings).length) this.do({ t: 'settings', by: 'mod', settings });
+  }
+  do(cmd: Cmd) {
+    const next = apply(this.room, cmd, { now: this.now, rand: () => 0 });
+    if (next) this.room = next;
+    return this;
+  }
+  /** Rolleri elle dağıt ve oyunu başlat */
+  start(roles: Role[]) {
+    this.do({ t: 'start', by: 'mod' });
+    this.room.players.forEach((p, i) => (p.role = roles[i]));
+    return this;
+  }
+  /** Bir sonraki zamanlayıcıya kadar ilerle */
+  tick() {
+    if (this.room.phaseEndsAt == null) throw new Error('zamanlayıcı yok: ' + this.room.phase);
+    this.now = this.room.phaseEndsAt;
+    return this.do({ t: 'tick' });
+  }
+  tickUntil(phase: Room['phase'], stepIndex?: number) {
+    for (let i = 0; i < 50; i++) {
+      if (this.room.phase === phase && (stepIndex === undefined || this.room.night?.stepIndex === stepIndex)) return this;
+      this.tick();
+    }
+    throw new Error('ulaşılamadı: ' + phase);
+  }
+  /** Gece: vampir kurbanı, doktor, gözcü seçimleri; sabaha kadar ilerletir */
+  night(picks: { vampire?: [string, string][]; doctor?: [string, string]; seer?: [string, string] }) {
+    const r = this.room;
+    if (r.phase !== 'night') this.tickUntil('night');
+    for (let k = 0; k < this.room.night!.order.length; k++) {
+      this.tickUntil('night', k);
+      const kind = this.room.night!.order[k];
+      if (kind === 'vampire') for (const [v, t] of picks.vampire ?? []) this.do({ t: 'nightPick', pid: v, target: t });
+      if (kind === 'doctor' && picks.doctor) this.do({ t: 'nightPick', pid: picks.doctor[0], target: picks.doctor[1] });
+      if (kind === 'seer' && picks.seer) this.do({ t: 'nightPick', pid: picks.seer[0], target: picks.seer[1] });
+    }
+    return this.tickUntil('morning');
+  }
+  voteAll(votes: Record<string, string>) {
+    this.tickUntil('vote');
+    for (const [p, t] of Object.entries(votes)) this.do({ t: 'vote', pid: p, target: t });
+    return this;
+  }
+  seat(id: string) {
+    return this.room.players.find((p) => p.id === id)!;
+  }
+}
+
+const expectError = (g: Game, cmd: Cmd, msg: RegExp) =>
+  expect(() => apply(g.room, cmd, { now: g.now, rand: () => 0 })).toThrow(msg);
+
+// p0,p1 vampir; p2 doktor; p3 gözcü; p4..p7 köylü
+const ROLES8: Role[] = ['vampire', 'vampire', 'doctor', 'seer', 'villager', 'villager', 'villager', 'villager'];
+
+// --------------------------------------------------------- testler
+
+describe('lobi', () => {
+  it('karaktersiz katılım isteği reddedilir, onayda karakter koltuğa geçer', () => {
+    const g = new Game(0);
+    expectError(g, { t: 'requestJoin', pid: 'x', name: 'X', avatar: 'yok' } as Cmd, /karakterini seç/);
+    g.do({ t: 'requestJoin', pid: 'x', name: 'X', avatar: AVATAR_IDS[42] }).do({ t: 'approve', by: 'm', pid: 'x' });
+    expect(g.room.players[0].avatar).toBe(AVATAR_IDS[42]);
+  });
+
+  it('varsayılan rol dağılımı: 2 vampir, doktor, gözcü, soytarı yok', () => {
+    const g = new Game(8);
+    g.do({ t: 'start', by: 'mod' });
+    const roles = g.room.players.map((p) => p.role).sort();
+    expect(roles).toEqual(['doctor', 'seer', 'vampire', 'vampire', 'villager', 'villager', 'villager', 'villager']);
+  });
+
+  it('dengesiz ayarlarla başlatılamaz', () => {
+    const g = new Game(4, { vampireCount: 2 });
+    expectError(g, { t: 'start', by: 'mod' }, /Vampir sayısı/);
+  });
+
+  it('oyun sürerken katılma isteği reddedilir, ayarlar kilitlidir', () => {
+    const g = new Game(6);
+    g.do({ t: 'start', by: 'mod' });
+    expectError(g, { t: 'requestJoin', pid: 'x', name: 'X', avatar: AVATAR_IDS[50] }, /oyun sürüyor/);
+    expectError(g, { t: 'settings', by: 'mod', settings: { jester: true } }, /değiştirilemez/);
+  });
+});
+
+describe('gece', () => {
+  it('sıra vampir → doktor → gözcü, adımlar sabit süreli', () => {
+    const g = new Game(8).start(ROLES8).tickUntil('night');
+    const n = g.room.night!;
+    expect(n.order).toEqual(['vampire', 'doctor', 'seer']);
+    expect(n.stepStarts[1] - n.stepStarts[0]).toBe(25_000);
+    expect(myView(g.room, 'p2').nightSignal).toBe(2);
+    expect(myView(g.room, 'p4').nightSignal).toBeNull();
+  });
+
+  it('vampir kurbanı ölür; doktor korursa kimse ölmez', () => {
+    const g = new Game(8).start(ROLES8);
+    g.night({ vampire: [['p0', 'p4'], ['p1', 'p4']], doctor: ['p2', 'p4'] });
+    expect(g.room.morning!.killed).toBeNull();
+    expect(g.seat('p4').alive).toBe(true);
+
+    g.tickUntil('discussion').tickUntil('vote').tickUntil('voteResult').tickUntil('night');
+    g.night({ vampire: [['p0', 'p5'], ['p1', 'p5']], doctor: ['p2', 'p6'] });
+    expect(g.room.morning!.killed).toBe('p5');
+    expect(g.seat('p5').alive).toBe(false);
+  });
+
+  it('sırası gelmeyen aksiyon yapamaz; doktor aynı kişiyi art arda koruyamaz', () => {
+    const g = new Game(8).start(ROLES8).tickUntil('night', 0);
+    expectError(g, { t: 'nightPick', pid: 'p2', target: 'p4' }, /sıran değil/);
+    expectError(g, { t: 'nightPick', pid: 'p0', target: 'p1' }, /birbirini seçemez/);
+    g.night({ doctor: ['p2', 'p4'] });
+    g.tickUntil('night', 1);
+    expectError(g, { t: 'nightPick', pid: 'p2', target: 'p4' }, /art arda/);
+  });
+
+  it('gözcü sonucu sadece gözcüye görünür, gece bir kez sorgular', () => {
+    const g = new Game(8).start(ROLES8).tickUntil('night', 2);
+    g.do({ t: 'nightPick', pid: 'p3', target: 'p0' });
+    expect(myView(g.room, 'p3').seerLog).toEqual([{ day: 1, target: 'p0', isVampire: true }]);
+    expect(myView(g.room, 'p4').seerLog).toEqual([]);
+    expectError(g, { t: 'nightPick', pid: 'p3', target: 'p1' }, /zaten/);
+  });
+
+  it('vampirler birbirinin seçimini görür, başkaları görmez', () => {
+    const g = new Game(8).start(ROLES8).tickUntil('night', 0);
+    g.do({ t: 'nightPick', pid: 'p0', target: 'p4' });
+    expect(myView(g.room, 'p1').vampirePicks).toEqual({ p0: 'p4' });
+    expect(myView(g.room, 'p1').teammates).toEqual(['p0']);
+    expect(myView(g.room, 'p2').vampirePicks).toBeNull();
+  });
+
+  it('rol açıklama açıkken ölen doktorun adımı atlanır', () => {
+    const g = new Game(8, { revealOnDeath: true }).start(ROLES8);
+    g.night({ vampire: [['p0', 'p2'], ['p1', 'p2']] });
+    expect(g.seat('p2').alive).toBe(false);
+    expect(nightOrder(g.room)).toEqual(['vampire', 'seer']);
+    g.tickUntil('discussion').tickUntil('vote').tickUntil('voteResult').tickUntil('night');
+    expect(g.room.night!.order).toEqual(['vampire', 'seer']);
+    expect(myView(g.room, 'p3').nightSignal).toBe(2);
+  });
+
+  it('rol açıklama kapalıyken ölen doktorun adımı sahte olarak sürer', () => {
+    const g = new Game(8, { revealOnDeath: false }).start(ROLES8);
+    g.night({ vampire: [['p0', 'p2'], ['p1', 'p2']] });
+    expect(g.seat('p2').alive).toBe(false);
+    expect(nightOrder(g.room)).toEqual(['vampire', 'doctor', 'seer']);
+    expect(roomView(g.room, 'p4').players.find((p) => p.id === 'p2')!.role).toBeNull();
+  });
+
+  it('moderatör erken geçirince kalan sinyal planı kayar', () => {
+    const g = new Game(8).start(ROLES8).tickUntil('night', 0);
+    const before = [...g.room.night!.stepStarts];
+    g.now += 5_000;
+    g.do({ t: 'advance', by: 'mod' });
+    const after = g.room.night!.stepStarts;
+    expect(after[1]).toBe(g.now);
+    expect(after[2] - after[1]).toBe(before[2] - before[1]);
+  });
+});
+
+describe('gündüz', () => {
+  it('herkes Bitir derse tartışma biter', () => {
+    const g = new Game(8).start(ROLES8).night({}).tickUntil('discussion');
+    for (let i = 0; i < 7; i++) g.do({ t: 'discuss', pid: `p${i}`, choice: 'end' });
+    expect(g.room.phase).toBe('discussion');
+    expect(roomView(g.room, null).discussion!.endCount).toBe(7);
+    g.do({ t: 'discuss', pid: 'p7', choice: 'end' });
+    expect(g.room.phase).toBe('vote');
+  });
+
+  it('oy birliğiyle uzatılır, sayaçlar sıfırlanır, hak sınırlı', () => {
+    const g = new Game(8, { maxExtends: 1 }).start(ROLES8).night({}).tickUntil('discussion');
+    const endsAt = g.room.phaseEndsAt!;
+    for (let i = 0; i < 8; i++) g.do({ t: 'discuss', pid: `p${i}`, choice: 'extend' });
+    expect(g.room.phaseEndsAt).toBe(endsAt + 60_000);
+    expect(g.room.discussion!.extend).toEqual([]);
+    expectError(g, { t: 'discuss', pid: 'p0', choice: 'extend' }, /hakkı kalmadı/);
+  });
+
+  it('oy birliği olmadan süre uzamaz', () => {
+    const g = new Game(8).start(ROLES8).night({}).tickUntil('discussion');
+    const endsAt = g.room.phaseEndsAt!;
+    for (let i = 0; i < 7; i++) g.do({ t: 'discuss', pid: `p${i}`, choice: 'extend' });
+    expect(g.room.phaseEndsAt).toBe(endsAt);
+    expect(roomView(g.room, null).discussion!.extendNeeded).toBe(8);
+  });
+
+  it('en çok oy alan asılır; kim kime oy verdi gösterilir', () => {
+    const g = new Game(8).start(ROLES8).night({});
+    g.voteAll({ p0: 'p4', p1: 'p4', p2: 'p0', p3: 'p0', p4: 'p0', p5: 'p0', p6: 'skip', p7: 'p4' });
+    expect(g.room.phase).toBe('voteResult');
+    expect(g.room.voteResult!.lynched).toBe('p0');
+    const v = roomView(g.room, null).voteResult!;
+    expect(v.rows[0]).toEqual({ target: 'p0', count: 4, voters: ['p2', 'p3', 'p4', 'p5'] });
+    expect(v.skips.count).toBe(1);
+    expect(roomView(g.room, 'p7').players.find((p) => p.id === 'p0')!.role).toBe('vampire');
+  });
+
+  it('oylama sırasında canlı oy sayıları görünür, kimin verdiği görünmez', () => {
+    const g = new Game(8).start(ROLES8).night({}).tickUntil('vote');
+    g.do({ t: 'vote', pid: 'p0', target: 'p4' }).do({ t: 'vote', pid: 'p1', target: 'p4' }).do({ t: 'vote', pid: 'p2', target: 'skip' });
+    const v = roomView(g.room, 'p5').vote!;
+    expect(v.tally).toEqual({ p4: 2 });
+    expect(v.skipCount).toBe(1);
+    expect(JSON.stringify(v)).not.toContain('"p0":');
+  });
+
+  it('oy detayları kapalıysa sadece sayılar', () => {
+    const g = new Game(8, { showVoteDetails: false }).start(ROLES8).night({});
+    g.voteAll({ p0: 'p4', p1: 'p4' }).tickUntil('voteResult');
+    expect(roomView(g.room, null).voteResult!.rows[0].voters).toBeNull();
+  });
+
+  it('beraberlikte kimse asılmaz; tekrar oylama ayarında berabere kalanlar arasında oylanır', () => {
+    const g = new Game(8).start(ROLES8).night({});
+    g.voteAll({ p0: 'p4', p1: 'p4', p2: 'p0', p3: 'p0' }).tickUntil('voteResult');
+    expect(g.room.voteResult!.lynched).toBeNull();
+    expect(g.room.voteResult!.tie).toBe(true);
+
+    const h = new Game(8, { tieRule: 'revote' }).start(ROLES8).night({});
+    h.voteAll({ p0: 'p4', p1: 'p4', p2: 'p0', p3: 'p0' }).tickUntil('voteResult').tick();
+    expect(h.room.phase).toBe('vote');
+    expect(h.room.vote!.candidates).toEqual(['p4', 'p0']);
+    expectError(h, { t: 'vote', pid: 'p2', target: 'p5' }, /berabere/);
+  });
+
+  it('ölüler oy veremez, kendine oy verilemez', () => {
+    const g = new Game(8).start(ROLES8).night({ vampire: [['p0', 'p5']] }).tickUntil('vote');
+    expectError(g, { t: 'vote', pid: 'p5', target: 'p0' }, /Ölüler/);
+    expectError(g, { t: 'vote', pid: 'p4', target: 'p4' }, /Kendine/);
+  });
+});
+
+describe('kazanma', () => {
+  it('tüm vampirler asılınca köy kazanır', () => {
+    const roles: Role[] = ['vampire', 'doctor', 'seer', 'villager', 'villager', 'villager'];
+    const g = new Game(6, { vampireCount: 1 }).start(roles).night({});
+    g.voteAll({ p1: 'p0', p2: 'p0', p3: 'p0', p4: 'p0', p5: 'p0', p0: 'p1' });
+    g.tick();
+    expect(g.room.phase).toBe('ended');
+    expect(g.room.winner).toBe('village');
+    expect(g.room.winners).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+  });
+
+  it('vampir sayısı diğerlerine eşitlenince vampirler kazanır', () => {
+    const roles: Role[] = ['vampire', 'villager', 'villager', 'villager'];
+    const g = new Game(4, { vampireCount: 1, doctor: false, seer: false }).start(roles);
+    g.night({ vampire: [['p0', 'p1']] });
+    g.voteAll({ p0: 'p2', p2: 'p0', p3: 'skip' }).tickUntil('voteResult');
+    expect(g.room.voteResult!.lynched).toBeNull();
+    g.tick().night({ vampire: [['p0', 'p2']] });
+    g.tick();
+    expect(g.room.phase).toBe('ended');
+    expect(g.room.winner).toBe('vampires');
+  });
+
+  it('soytarı asılırsa tek başına kazanır', () => {
+    const roles: Role[] = ['vampire', 'vampire', 'doctor', 'seer', 'jester', 'villager', 'villager', 'villager'];
+    const g = new Game(8, { jester: true }).start(roles).night({});
+    g.voteAll({ p0: 'p4', p1: 'p4', p2: 'p4', p3: 'p4', p5: 'p4' }).tickUntil('voteResult');
+    expect(g.room.voteResult!.lynched).toBe('p4');
+    g.tick();
+    expect(g.room.winner).toBe('jester');
+    expect(g.room.winners).toEqual(['p4']);
+  });
+
+  it('oyuncu çıkarılınca ölü sayılır ve kazanma kontrol edilir', () => {
+    const roles: Role[] = ['vampire', 'doctor', 'seer', 'villager', 'villager', 'villager'];
+    const g = new Game(6, { vampireCount: 1 }).start(roles).night({}).tickUntil('discussion');
+    g.do({ t: 'kick', by: 'mod', pid: 'p0' });
+    expect(g.seat('p0').removed).toBe(true);
+    expect(g.room.phase).toBe('ended');
+    expect(g.room.winner).toBe('village');
+  });
+
+  it('oylama sırasında çıkarılan oyuncuya verilen oylar silinir', () => {
+    const g = new Game(8).start(ROLES8).night({}).tickUntil('vote');
+    g.do({ t: 'vote', pid: 'p4', target: 'p6' });
+    g.do({ t: 'kick', by: 'mod', pid: 'p6' });
+    expect(g.room.vote!.votes).toEqual({});
+  });
+});
+
+describe('gizlilik', () => {
+  it('oyuncu sadece kendi rolünü görür; oyun bitince hepsi açılır', () => {
+    const g = new Game(6, { vampireCount: 1 }).start(['vampire', 'doctor', 'seer', 'villager', 'villager', 'villager']);
+    const v = roomView(g.room, 'p3');
+    expect(v.players.filter((p) => p.role !== null).map((p) => p.id)).toEqual(['p3']);
+    expect(roomView(g.room, null).players.every((p) => p.role === null)).toBe(true);
+    g.do({ t: 'kick', by: 'mod', pid: 'p0' });
+    expect(roomView(g.room, null).players.every((p) => p.role !== null)).toBe(true);
+  });
+
+  it('yeni oyun: lobiye dönülür, avatarlar korunur', () => {
+    const g = new Game(6, { vampireCount: 1 }).start(['vampire', 'doctor', 'seer', 'villager', 'villager', 'villager']);
+    g.do({ t: 'kick', by: 'mod', pid: 'p0' });
+    g.do({ t: 'reset', by: 'mod' });
+    expect(g.room.phase).toBe('lobby');
+    expect(g.room.players.every((p) => p.alive && p.role === null && p.avatar)).toBe(true);
+    g.do({ t: 'start', by: 'mod' });
+    expect(g.room.gameNo).toBe(2);
+  });
+
+  it('erken tick yok sayılır', () => {
+    const g = new Game(6).start(['vampire', 'doctor', 'seer', 'villager', 'villager', 'villager']);
+    const before = g.room;
+    g.now = g.room.phaseEndsAt! - TIMING.tickToleranceMs - 100;
+    g.do({ t: 'tick' });
+    expect(g.room).toBe(before);
+  });
+});

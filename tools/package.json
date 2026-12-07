@@ -1,0 +1,21 @@
+{
+  "name": "@vk/tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bots": "tsx src/bots.ts",
+    "avatars": "tsx src/avatar-pack.ts"
+  },
+  "dependencies": {
+    "@vk/shared": "*",
+    "sharp": "^0.34.5",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.13",
+    "tsx": "^4.19.2",
+    "typescript": "^5.9.3"
+  }
+}

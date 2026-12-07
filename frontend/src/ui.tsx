@@ -1,0 +1,181 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AVATARS, type AvatarKind, type Phase, type PublicSeat, type RoomView, type SoundId } from '@vk/shared';
+import { client, useNet } from './net';
+import { CharacterArt } from './avatarArt';
+import { audioReady, playSound } from './sound';
+
+export const PHASE_LABEL: Record<Phase, string> = {
+  lobby: 'Bekleme',
+  intro: 'Tanışma',
+  night: 'Gece',
+  morning: 'Sabah',
+  discussion: 'Tartışma',
+  vote: 'Oylama',
+  voteResult: 'Oylama sonucu',
+  ended: 'Oyun bitti',
+};
+
+export function Avatar({ id, size = 48, dim = false }: { id: string | null; size?: number; dim?: boolean }) {
+  const a = AVATARS.find((x) => x.id === id);
+  return (
+    <span
+      className="avatar"
+      title={a?.name}
+      style={{
+        width: size,
+        height: size,
+        fontSize: size * 0.5,
+        background: a ? undefined : '#3b3555',
+        filter: dim ? 'grayscale(1) brightness(0.6)' : undefined,
+      }}
+    >
+      {!a ? (
+        '?'
+      ) : a.image ? (
+        <img src={`/avatars/${a.image}`} alt="" loading="lazy" draggable={false} />
+      ) : (
+        <CharacterArt kind={a.kind as AvatarKind} variant={a.variant} bg={a.color} />
+      )}
+    </span>
+  );
+}
+
+export function PlayerChip({ p, size = 36, extra }: { p: PublicSeat; size?: number; extra?: ReactNode }) {
+  return (
+    <span className={`chip ${p.alive ? '' : 'dead'}`}>
+      <Avatar id={p.avatar} size={size} dim={!p.alive} />
+      <span className="chip-name">{p.name}</span>
+      {extra}
+    </span>
+  );
+}
+
+/** Saniyede birkaç kez yenilenen sunucu saati */
+export function useNow(intervalMs = 250) {
+  const [now, setNow] = useState(client.serverNow());
+  useEffect(() => {
+    const t = setInterval(() => setNow(client.serverNow()), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs]);
+  return now;
+}
+
+export function Countdown({ endsAt, big = false }: { endsAt: number | null; big?: boolean }) {
+  const now = useNow();
+  if (!endsAt) return null;
+  const s = Math.max(0, Math.ceil((endsAt - now) / 1000));
+  const txt = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} sn`;
+  return <span className={big ? 'countdown big' : 'countdown'}>{txt}</span>;
+}
+
+/** Basılı tutunca içerik görünür, bırakınca gizlenir */
+export function HoldReveal({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const on = (e: React.PointerEvent) => {
+    e.preventDefault();
+    setOpen(true);
+  };
+  const off = () => setOpen(false);
+  return (
+    <div
+      className={`hold ${open ? 'open' : ''}`}
+      onPointerDown={on}
+      onPointerUp={off}
+      onPointerLeave={off}
+      onPointerCancel={off}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {open ? <div className="hold-content">{children}</div> : <div className="hold-label">👆 {label}</div>}
+    </div>
+  );
+}
+
+export function ErrorToast() {
+  const { error } = useNet();
+  const [visible, setVisible] = useState<string | null>(null);
+  useEffect(() => {
+    if (!error) return;
+    setVisible(error.message);
+    const t = setTimeout(() => setVisible(null), 3500);
+    return () => clearTimeout(t);
+  }, [error]);
+  return visible ? <div className="toast">{visible}</div> : null;
+}
+
+export function ConnectionBar() {
+  const { status } = useNet();
+  if (status === 'open') return null;
+  return <div className="connbar">{status === 'connecting' ? 'Bağlanıyor…' : 'Bağlantı koptu, yeniden deneniyor…'}</div>;
+}
+
+const played = new Set<string>();
+
+/**
+ * Gece sinyallerini sunucunun planladığı zamanlarda çalar.
+ * Herkesin telefonunda aynı anda, aynı ses çalar (rol farkı yok).
+ * Sabah sinyali: masanın sesi 3 kez art arda.
+ */
+export function useNightSounds(room: RoomView | null, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled || !room?.night || room.phase !== 'night') return;
+    const sound: SoundId = room.settings.sound;
+    const n = room.night;
+    const events: { key: string; at: number; times: number }[] = n.stepStarts.map((at, i) => ({
+      key: `${room.id}-${room.gameNo}-${room.day}-s${i}`,
+      at,
+      times: 1,
+    }));
+    events.push({ key: `${room.id}-${room.gameNo}-${room.day}-m`, at: n.endsAt, times: 3 });
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    for (const e of events) {
+      if (played.has(e.key)) continue;
+      const delay = e.at - client.serverNow();
+      if (delay < -2500) {
+        played.add(e.key);
+        continue;
+      }
+      timers.push(
+        setTimeout(() => {
+          if (played.has(e.key)) return;
+          played.add(e.key);
+          if (audioReady()) playSound(sound, e.times);
+        }, Math.max(0, delay)),
+      );
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [enabled, room?.id, room?.phase, room?.gameNo, room?.day, room?.night?.stepStarts.join(','), room?.night?.endsAt]);
+}
+
+/** Ekranın kapanmasını engelle (destekleyen tarayıcılarda) */
+export function useWakeLock(active: boolean) {
+  const lock = useRef<{ release: () => Promise<void> } | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
+    const req = () => {
+      if (document.visibilityState === 'visible' && nav.wakeLock)
+        nav.wakeLock
+          .request('screen')
+          .then((l) => (lock.current = l))
+          .catch(() => {});
+    };
+    req();
+    document.addEventListener('visibilitychange', req);
+    return () => {
+      document.removeEventListener('visibilitychange', req);
+      lock.current?.release().catch(() => {});
+    };
+  }, [active]);
+}
+
+export function seatName(room: RoomView, id: string | null) {
+  return room.players.find((p) => p.id === id)?.name ?? '?';
+}
+
+export function Confirm({ text, onYes, children, className }: { text: string; onYes: () => void; children: ReactNode; className?: string }) {
+  return (
+    <button className={className} onClick={() => window.confirm(text) && onYes()}>
+      {children}
+    </button>
+  );
+}
