@@ -37,6 +37,8 @@ a { color: var(--accent); }
 .small, small { font-size: 0.85rem; }
 .warn { color: var(--accent); }
 .logo { font-size: 64px; }
+.sbg-badge { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 36px; color: #AE5EFB; font-weight: 700; letter-spacing: 0.08em; }
+.sbg-badge img { display: block; }
 .pulse { animation: pulse 1.6s infinite; }
 @keyframes pulse { 50% { opacity: 0.4; } }
 .huge { font-size: 2.6rem; }
@@ -66,10 +68,16 @@ button.selected { border-color: var(--accent); background: #3c2f1a; box-shadow: 
 .skip { width: 100%; }
 
 .avatar { overflow: hidden; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex-shrink: 0; line-height: 1; }
-.avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
-.avatar-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; }
-.avatar-pick small { font-size: 0.72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.avatar-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.avatar-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px; min-width: 0; }
+/* Resim kolon genişliğiyle orantılı büyür (telefonda ~90px, geniş ekranda en fazla 128px) */
+.avatar-pick .avatar { width: min(100%, 128px) !important; height: auto !important; aspect-ratio: 1; }
+.avatar-pick small { font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+/* Başkasının aldığı karakter: tamamen gri */
+.avatar-pick:disabled { opacity: 0.5; filter: grayscale(1); background: #26262b; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Kart başlığı ile altındaki oyuncu listesi arasında boşluk */
+.card > b + .chips { margin-top: 12px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bg2); border-radius: 999px; padding: 3px 10px 3px 3px; }
 .chip.dead .chip-name { text-decoration: line-through; color: var(--muted); }
 
@@ -91,6 +99,19 @@ button.selected { border-color: var(--accent); background: #3c2f1a; box-shadow: 
 .result-row { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 .result-row.lynched { border-color: var(--danger); }
 .result-row.winner { border-color: var(--ok); }
+/* Bitiş ekranı: her rol grubu bir yatay satır */
+.end-group { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.end-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.end-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 80px; }
+.end-cell > small { width: 100%; text-align: center; }
+.end-seat { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 80px; text-align: center; }
+.end-seat b { font-size: 0.85rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Kazanan tarafın avatarında yeşil halka */
+.end-seat.winner .avatar { box-shadow: 0 0 0 3px var(--ok); }
+/* Ölen oyuncu: sadece resim kırmızı */
+.end-seat.dead .avatar { position: relative; }
+.end-seat.dead .avatar > * { filter: grayscale(1) brightness(1.1); }
+.end-seat.dead .avatar::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #e0283f; mix-blend-mode: multiply; }
 .voters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .voter { display: inline-flex; align-items: center; gap: 4px; background: var(--bg2); border-radius: 999px; padding: 2px 8px 2px 2px; }
 
@@ -110,6 +131,14 @@ button.selected { border-color: var(--accent); background: #3c2f1a; box-shadow: 
 .vote-count { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
 .vote-count.has { color: var(--accent); font-size: 1rem; }
 .vote-card.leading { border-color: var(--danger); }
+/* Oylama: dokunulan ama henüz gönderilmemiş seçim kesikli çerçeveyle */
+button.drafting { border: 2px dashed var(--accent); background: #2c2540; }
+.vote-bar { width: 80%; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.vote-bar > span { display: block; height: 100%; background: var(--danger); transition: width 0.3s; }
+.my-vote-badge { position: absolute; top: 4px; left: 4px; font-size: 0.65rem; background: var(--accent); color: #221; border-radius: 6px; padding: 1px 4px; font-weight: 700; }
+.vote-leader { text-align: center; font-weight: 700; margin: 6px 0 10px; color: var(--accent); }
+.vote-confirm { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: var(--bg); z-index: 5; }
+.vote-confirm .grow { flex: 1; }
 .teammates { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .center-chips { justify-content: center; }
 
@@ -120,3 +149,12 @@ button.selected { border-color: var(--accent); background: #3c2f1a; box-shadow: 
 .picker-footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--bg2); border-top: 1px solid var(--line); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 4px; align-items: stretch; z-index: 10; }
 .picker-footer > * { max-width: 560px; width: 100%; margin: 0 auto; }
 .grow-text { flex: 1; }
+/* Masa lobisi: yeni oyuna hazır olma */
+.ready-card { border-color: var(--accent2); }
+.ready-count { font-size: 1.6rem; font-weight: 800; text-align: center; color: var(--accent); }
+.ok-text { color: var(--ok); }
+/* Tam genişlik yerine ortalanmış, içeriğine göre boyutlanan buton */
+.action-btn { align-self: center; min-width: 200px; max-width: 100%; padding: 12px 36px; margin-top: 14px; }
+.ready-me { text-align: center; color: var(--ok); font-weight: 700; }
+.banner.sound-off { width: 100%; text-align: center; background: #5a3a00; border: 1px solid #ffb347; color: #ffe0b0; font-weight: 600; animation: pulse-warn 1.6s ease-in-out infinite; }
+@keyframes pulse-warn { 50% { box-shadow: 0 0 0 4px rgba(255, 179, 71, 0.35); } }

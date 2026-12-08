@@ -238,6 +238,7 @@ function ManageRoom({ roomId, onBack }: { roomId: string; onBack: () => void }) 
               <span>
                 {p.name}
                 {!p.alive && <small className="muted"> {p.removed ? '(çıkarıldı)' : '(öldü)'}</small>}
+                {pre && room.gameNo >= 1 && room.ready.includes(p.id) && <small className="ok-text"> ✓ hazır</small>}
               </span>
             </span>
             {(pre || p.alive) && (
@@ -263,6 +264,11 @@ function ManageRoom({ roomId, onBack }: { roomId: string; onBack: () => void }) 
                 ⚠ {p}
               </small>
             ))}
+            {room.gameNo >= 1 && (
+              <small className="muted">
+                Yeni oyuna hazır: {room.ready.length}/{room.players.length} — herkes hazır olunca kendiliğinden başlar.
+              </small>
+            )}
             <button className="primary big-btn" disabled={!!mod?.startProblems.length} onClick={() => send({ t: 'start' })}>
               ▶ Oyunu başlat
             </button>

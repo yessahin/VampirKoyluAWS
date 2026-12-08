@@ -102,6 +102,16 @@ export function ErrorToast() {
   return visible ? <div className="toast">{visible}</div> : null;
 }
 
+/** Ses gerçekten açık mı (sayfa yenilenince ya da iOS sesi kesince false olur) */
+export function useAudioReady() {
+  const [ready, setReady] = useState(audioReady());
+  useEffect(() => {
+    const t = setInterval(() => setReady(audioReady()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return [ready, () => setReady(audioReady())] as const;
+}
+
 export function ConnectionBar() {
   const { status } = useNet();
   if (status === 'open') return null;
@@ -139,6 +149,8 @@ export function useNightSounds(room: RoomView | null, enabled: boolean) {
           if (played.has(e.key)) return;
           played.add(e.key);
           if (audioReady()) playSound(sound, e.times);
+          // Android: ses kısıksa ya da sessizdeyse titreşim de uyarsın (iPhone tarayıcıları desteklemez)
+          navigator.vibrate?.(Array.from({ length: e.times }, () => [300, 150]).flat());
         }, Math.max(0, delay)),
       );
     }

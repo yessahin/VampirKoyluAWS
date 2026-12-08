@@ -22,6 +22,17 @@ export function Register({ title = 'Vampir Köylü' }: { title?: string }) {
           Devam
         </button>
       </form>
+      <SbgBadge />
+    </div>
+  );
+}
+
+/** Etkinliği düzenleyen topluluğun logosu */
+export function SbgBadge() {
+  return (
+    <div className="sbg-badge">
+      <img src="/sbg-logo.svg" alt="AWS SBG" width={36} height={36} />
+      <span>AWS SBG</span>
     </div>
   );
 }

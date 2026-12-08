@@ -9,7 +9,7 @@
     "tools"
   ],
   "scripts": {
-    "test": "npm run test -w shared",
+    "test": "npm run test -w shared && npm run test -w backend",
     "typecheck": "tsc -p shared && tsc -p backend && tsc -p frontend && tsc -p infra && tsc -p tools",
     "dev:server": "npm run dev -w backend",
     "dev:web": "npm run dev -w frontend",

@@ -336,3 +336,74 @@ describe('gizlilik', () => {
     expect(g.room).toBe(before);
   });
 });
+
+describe('yeni oyuna hazır olma (oy birliği)', () => {
+  /** 4 kişilik, hızlıca vampirlerin kazandığı bir oyun */
+  const finished = () => {
+    const roles: Role[] = ['vampire', 'villager', 'villager', 'villager'];
+    const g = new Game(4, { vampireCount: 1, doctor: false, seer: false }).start(roles);
+    g.night({ vampire: [['p0', 'p1']] });
+    g.voteAll({ p0: 'p2', p2: 'p0', p3: 'skip' }).tickUntil('voteResult');
+    g.tick().night({ vampire: [['p0', 'p2']] });
+    g.tick();
+    expect(g.room.phase).toBe('ended');
+    return g;
+  };
+
+  it('ilk oyunu sadece moderatör başlatır', () => {
+    const g = new Game(4);
+    expectError(g, { t: 'ready', pid: 'p0', ready: true }, /İlk oyunu moderatör/);
+  });
+
+  it('herkes hazır olunca yeni oyun kendiliğinden başlar', () => {
+    const g = finished();
+    for (const pid of ['p0', 'p1', 'p2']) g.do({ t: 'ready', pid, ready: true });
+    expect(g.room.phase).toBe('ended');
+    expect(g.room.ready).toEqual(['p0', 'p1', 'p2']);
+    g.do({ t: 'ready', pid: 'p3', ready: true });
+    expect(g.room.phase).toBe('intro');
+    expect(g.room.gameNo).toBe(2);
+    expect(g.room.ready).toEqual([]);
+    expect(g.room.players.every((p) => p.alive && p.role)).toBe(true);
+  });
+
+  it('hazırlığı geri alan olursa başlamaz; moderatör yine de başlatabilir', () => {
+    const g = finished();
+    for (const pid of ['p0', 'p1', 'p2', 'p3']) g.do({ t: 'ready', pid, ready: pid !== 'p3' });
+    g.do({ t: 'ready', pid: 'p1', ready: false });
+    expect(g.room.phase).toBe('ended');
+    expect(g.room.ready).toEqual(['p0', 'p2']);
+    g.do({ t: 'start', by: 'mod' });
+    expect(g.room.phase).toBe('intro');
+  });
+
+  it('hazır olmayan biri masadan ayrılınca kalanlar hazırsa başlar', () => {
+    const g = new Game(5, { vampireCount: 1, doctor: false, seer: false });
+    g.start(['vampire', 'villager', 'villager', 'villager', 'villager']);
+    g.room.phase = 'ended';
+    for (const pid of ['p0', 'p1', 'p2', 'p3']) g.do({ t: 'ready', pid, ready: true });
+    expect(g.room.phase).toBe('ended');
+    g.do({ t: 'leave', pid: 'p4' });
+    expect(g.room.phase).toBe('intro');
+  });
+});
+
+describe('vampirler gece kimseyi seçmezse', () => {
+  const roles: Role[] = ['vampire', 'villager', 'villager', 'villager'];
+  const settings = { vampireCount: 1, doctor: false, seer: false };
+
+  it('sabah sadece vampire "seçim yapmadınız" bilgisi gider', () => {
+    const g = new Game(4, settings).start(roles);
+    g.night({});
+    expect(g.room.morning).toEqual({ killed: null, vampiresIdle: true });
+    expect(roomView(g.room, 'p1').morning).toEqual({ killed: null });
+    expect(myView(g.room, 'p0').vampiresIdle).toBe(true);
+    expect(myView(g.room, 'p1').vampiresIdle).toBe(false);
+  });
+
+  it('seçim yapıldıysa bilgi çıkmaz', () => {
+    const g = new Game(4, settings).start(roles);
+    g.night({ vampire: [['p0', 'p1']] });
+    expect(myView(g.room, 'p0').vampiresIdle).toBe(false);
+  });
+});

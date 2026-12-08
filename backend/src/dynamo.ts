@@ -18,6 +18,7 @@ const ttl = (days: number) => Math.floor(Date.now() / 1000) + days * DAY;
  * Tek tablo tasarımı (pk + sk):
  *  P#<id>  oyuncu   | R#<id> masa (version ile iyimser kilit) | C#<id> bağlantı
  *  A#<avatar> karakter sahipliği (koşullu yazımla tekil)
+ *  L#<oyuncu> son görülme anı
  *  CONFIG  ayarlar  | RESULT / <zaman>#<masa>#<oyun> istatistik
  * Masa ve bağlantı listeleri küçük (<100) olduğu için tutarlı Scan kullanılır.
  */
@@ -63,6 +64,12 @@ export class DynamoStore implements Store {
   }
   putPlayer(p: PlayerRec) {
     return this.put(`P#${p.id}`, 'PLAYER', p, { ttl: ttl(3) });
+  }
+  getLastSeen(pid: string) {
+    return this.get<number>(`L#${pid}`);
+  }
+  setLastSeen(pid: string, at: number) {
+    return this.put(`L#${pid}`, 'SEEN', at, { ttl: ttl(3) });
   }
 
   getRoom(id: string) {

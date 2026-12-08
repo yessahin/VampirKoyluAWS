@@ -15,8 +15,12 @@ const FAMILY_LABEL: Record<AvatarKind, string> = {
   monster: 'Canavarlar',
   royal: 'Saray',
 };
-/** Seçim ekranındaki gruplar: fotoğraf paketinde alt klasörler, yoksa çizim aileleri */
+/**
+ * Seçim ekranındaki gruplar. Fotoğraf paketi tek liste: alt klasördekiler (aynı dizi) yan yana
+ * dizilir, başlık gösterilmez. Çizili karakterlerde aile başlıkları.
+ */
 const GROUPS: { label: string; items: AvatarInfo[] }[] = (() => {
+  if (AVATARS.some((a) => a.image)) return [{ label: '', items: AVATARS }];
   const map = new Map<string, AvatarInfo[]>();
   for (const a of AVATARS) {
     const label = a.group ?? FAMILY_LABEL[a.kind as AvatarKind] ?? 'Karakterler';
@@ -87,7 +91,7 @@ export function AvatarPicker({ onDone }: { onDone?: () => void }) {
                     setSent(false);
                   }}
                 >
-                  <Avatar id={a.id} size={54} dim={!!owner} />
+                  <Avatar id={a.id} size={96} />
                   <small>{owner ? `🔒 ${owner}` : a.name}</small>
                 </button>
               );

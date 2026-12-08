@@ -119,12 +119,15 @@ export interface Room {
   night: NightState | null;
   lastProtected: string | null;
   seerLog: SeerEntry[];
-  morning: { killed: string | null } | null;
+  /** vampiresIdle: vampirler gece kimseyi seçmedi (sadece vampirlere gösterilir) */
+  morning: { killed: string | null; vampiresIdle?: boolean } | null;
   discussion: DiscussionState | null;
   vote: VoteState | null;
   voteResult: VoteResultState | null;
   winner: Winner | null;
   winners: string[];
+  /** Bitmiş bir oyundan sonra yeni oyuna hazır olduğunu söyleyenler; hepsi hazırsa oyun kendiliğinden başlar */
+  ready?: string[];
   lastModAction: ModAction | null;
   version: number;
 }

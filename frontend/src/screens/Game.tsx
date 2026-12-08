@@ -7,11 +7,23 @@ import {
   type MyView,
   type PlayerAction,
   type PublicSeat,
+  type Role,
   type RoomView,
 } from '@vk/shared';
 import { client } from '../net';
 import { playSound, unlockAudio } from '../sound';
-import { Avatar, Countdown, HoldReveal, PHASE_LABEL, PlayerChip, seatName, useNightSounds, useNow, useWakeLock } from '../ui';
+import {
+  Avatar,
+  Countdown,
+  HoldReveal,
+  PHASE_LABEL,
+  PlayerChip,
+  seatName,
+  useAudioReady,
+  useNightSounds,
+  useNow,
+  useWakeLock,
+} from '../ui';
 
 const act = (room: RoomView, action: PlayerAction) => client.send({ type: 'action', roomId: room.id, action });
 
@@ -33,10 +45,29 @@ export function Game({ room, my }: { room: RoomView; my: MyView }) {
           {room.day > 0 && inGame ? ` · ${room.day}. gün` : ''}
         </span>
       </header>
+      {inGame && my.alive && <SoundOffBanner room={room} />}
       {inGame && !my.alive && <div className="banner dead">💀 Öldün. Konuşma, gözlerini gece kapalı tut. Oyunu izleyebilirsin.</div>}
       {inGame && my.role && room.phase !== 'intro' && !night && <RoleCard my={my} room={room} />}
       <Phase room={room} my={my} />
     </div>
+  );
+}
+
+/** Oyun sırasında ses kapalıysa (sayfa yenilendi, hiç açılmadı...) uyar: gece sinyalleri çalmaz */
+function SoundOffBanner({ room }: { room: RoomView }) {
+  const [ready, refresh] = useAudioReady();
+  if (ready) return null;
+  return (
+    <button
+      className="banner sound-off"
+      onClick={async () => {
+        await unlockAudio();
+        playSound(room.settings.sound, 1);
+        refresh();
+      }}
+    >
+      🔇 Ses kapalı — gece sinyallerini duymak için <b>buraya dokun</b>
+    </button>
   );
 }
 
@@ -76,6 +107,9 @@ function RoleCard({ my, room }: { my: MyView; room: RoomView }) {
 }
 
 function Phase({ room, my }: { room: RoomView; my: MyView }) {
+  // Bitiş ekranından "Masaya dön" ile masa lobisine geçilen oyun
+  const [backFrom, setBackFrom] = useState<number | null>(null);
+  if (room.phase === 'ended' && backFrom === room.gameNo) return <RoomLobby room={room} my={my} />;
   switch (room.phase) {
     case 'lobby':
       return <RoomLobby room={room} my={my} />;
@@ -84,7 +118,7 @@ function Phase({ room, my }: { room: RoomView; my: MyView }) {
     case 'night':
       return <Night room={room} my={my} />;
     case 'morning':
-      return <Morning room={room} />;
+      return <Morning room={room} my={my} />;
     case 'discussion':
       return <Discussion room={room} my={my} />;
     case 'vote':
@@ -92,7 +126,10 @@ function Phase({ room, my }: { room: RoomView; my: MyView }) {
     case 'voteResult':
       return <VoteResult room={room} />;
     case 'ended':
-      return <Ended room={room} my={my} />;
+      return <Ended room={room} my={my} onBack={() => {
+            setBackFrom(room.gameNo);
+            window.scrollTo(0, 0);
+          }} />;
   }
 }
 
@@ -122,21 +159,55 @@ function SoundTest({ room }: { room: RoomView }) {
 }
 
 function RoomLobby({ room, my }: { room: RoomView; my: MyView }) {
+  const again = room.gameNo >= 1;
+  const ready = new Set(room.ready);
+  const iAmReady = ready.has(my.id);
   return (
     <>
       <h2>{room.name}</h2>
-      <p className="muted">Moderatör oyunu başlatana kadar bekle.</p>
+      {again ? (
+        <div className="card stack ready-card">
+          <b>Yeni oyun</b>
+          <p className="small muted">
+            Masadaki herkes hazır olunca oyun kendiliğinden başlar. Moderatör de istediği an başlatabilir.
+          </p>
+          <div className="ready-count">
+            {ready.size}/{room.players.length} hazır
+          </div>
+          {iAmReady ? (
+            <>
+              <div className="ready-me">✓ Hazırsın — herkes hazır olunca oyun başlayacak</div>
+              <button className="action-btn danger" onClick={() => act(room, { t: 'ready', ready: false })}>
+                İptal et
+              </button>
+            </>
+          ) : (
+            <button className="action-btn primary" onClick={() => act(room, { t: 'ready', ready: true })}>
+              Hazırım
+            </button>
+          )}
+        </div>
+      ) : (
+        <p className="muted">Moderatör oyunu başlatana kadar bekle.</p>
+      )}
       <SoundTest room={room} />
       <RulesSummary room={room} />
       <div className="card">
         <b>Masadakiler ({room.players.length})</b>
         <div className="chips">
           {room.players.map((p) => (
-            <PlayerChip key={p.id} p={p} size={30} />
+            <PlayerChip
+              key={p.id}
+              p={{ ...p, alive: true }}
+              size={30}
+              extra={again ? <small>{ready.has(p.id) ? '✓' : '…'}</small> : null}
+            />
           ))}
         </div>
       </div>
-      <button onClick={() => act(room, { t: 'leave' })}>Masadan ayrıl</button>
+      <button className="action-btn" onClick={() => act(room, { t: 'leave' })}>
+        Masadan ayrıl
+      </button>
     </>
   );
 }
@@ -202,6 +273,7 @@ function Night({ room, my }: { room: RoomView; my: MyView }) {
           <p className="small">Sabah: masanın sesi 3 kez art arda çalar.</p>
         </div>
         <p>Telefonu ters çevir, gözlerini kapat, başını eğ.</p>
+        <p className="warn small">🔒 Ekranı kilitleme — kilitlenirse sinyal çalmaz.</p>
         <Countdown endsAt={room.phaseEndsAt} />
       </div>
     );
@@ -211,6 +283,7 @@ function Night({ room, my }: { room: RoomView; my: MyView }) {
     <div className="center grow sleep">
       <div className="logo">😴</div>
       <p>Gözlerin kapalı kalsın.</p>
+      <p className="warn small">🔒 Ekranı kilitleme, sadece ters çevir.</p>
       <p className="muted small">
         Şu an {n.stepIndex + 1}. sinyal / {total}
         {my.alive && my.nightSignal ? ` · Sen ${my.nightSignal}. sinyalde uyanacaksın` : ''}
@@ -223,6 +296,9 @@ function NightAction({ room, my }: { room: RoomView; my: MyView }) {
   const kind = room.night!.order[room.night!.stepIndex];
   const targets = room.players.filter((p) => p.alive && !(kind !== 'doctor' && p.id === my.id));
   const lastSeer = my.seerLog.find((e) => e.day === room.day);
+  // Gözcünün sorgusu geri alınamaz: dokunmak seçer, "Sorgula" gönderir
+  const [seerDraft, setSeerDraft] = useState<string | null>(null);
+  const confirmSeer = kind === 'seer' && !lastSeer;
   const pickedBy = (id: string) =>
     Object.entries(my.vampirePicks ?? {})
       .filter(([v, t]) => t === id && v !== my.id)
@@ -252,9 +328,13 @@ function NightAction({ room, my }: { room: RoomView; my: MyView }) {
           return (
             <button
               key={p.id}
-              className={`target ${my.myNightPick === p.id ? 'selected' : ''}`}
+              className={`target ${my.myNightPick === p.id ? 'selected' : ''} ${confirmSeer && seerDraft === p.id ? 'drafting' : ''}`}
               disabled={disabled}
-              onClick={() => act(room, { t: 'nightPick', target: p.id })}
+              onClick={() =>
+                confirmSeer
+                  ? setSeerDraft(seerDraft === p.id ? null : p.id)
+                  : act(room, { t: 'nightPick', target: p.id })
+              }
             >
               <Avatar id={p.avatar} size={52} dim={disabled} />
               <span>{p.name}</span>
@@ -265,14 +345,33 @@ function NightAction({ room, my }: { room: RoomView; my: MyView }) {
           );
         })}
       </div>
-      <p className="muted small center-text">Seçimini yap, telefonu ters çevir ve gözlerini kapat.</p>
+      {confirmSeer && seerDraft && (
+        <div className="vote-confirm">
+          <button
+            className="primary grow"
+            onClick={() => {
+              act(room, { t: 'nightPick', target: seerDraft });
+              setSeerDraft(null);
+            }}
+          >
+            Sorgula: {seatName(room, seerDraft)}
+          </button>
+          <button className="small-btn" onClick={() => setSeerDraft(null)}>
+            Vazgeç
+          </button>
+        </div>
+      )}
+      {kind === 'vampire' && !my.myNightPick && (
+        <p className="warn small center-text">Süre dolana kadar seçmezseniz bu gece kimse ölmez.</p>
+      )}
+      <p className="muted small center-text">Seçimini yap, telefonu ters çevir (ekranı kilitleme) ve gözlerini kapat.</p>
     </>
   );
 }
 
 // ------------------------------------------------------------ gündüz
 
-function Morning({ room }: { room: RoomView }) {
+function Morning({ room, my }: { room: RoomView; my: MyView }) {
   const killed = room.players.find((p) => p.id === room.morning?.killed);
   return (
     <div className="center grow">
@@ -290,6 +389,9 @@ function Morning({ room }: { room: RoomView }) {
         <div className="card center">
           <h2>Kimse ölmedi 🎉</h2>
         </div>
+      )}
+      {my.vampiresIdle && (
+        <p className="warn small center-text">🩸 Takımın dün gece kimseyi seçmedi (sadece vampirler görür).</p>
       )}
       <Countdown endsAt={room.phaseEndsAt} />
     </div>
@@ -356,6 +458,17 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
   const voted = new Set(v.voted);
   const alive = room.players.filter((p) => p.alive);
   const max = Math.max(0, ...Object.values(v.tally));
+  const leaders = cands.filter((p) => max > 0 && (v.tally[p.id] ?? 0) === max);
+  // Karta dokunmak sadece seçer; oy "Oyumu ver" ile gönderilir
+  const [draft, setDraft] = useState<string | null>(null);
+  const pending = draft !== null && draft !== my.myVote ? draft : null;
+  const pick = (target: string) => setDraft(target === my.myVote ? null : target);
+  const confirm = () => {
+    if (!pending) return;
+    act(room, { t: 'vote', target: pending });
+    setDraft(null);
+  };
+  const nameOf = (id: string) => (id === 'skip' ? 'Pas' : (room.players.find((p) => p.id === id)?.name ?? '?'));
   return (
     <>
       <div className="row-between">
@@ -363,24 +476,41 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
         <Countdown endsAt={room.phaseEndsAt} />
       </div>
       <p className="muted small">
-        {voted.size}/{alive.length} oy verildi · {my.alive ? 'Bitene kadar oyunu değiştirebilirsin.' : 'Ölüler oy veremez.'}
+        {voted.size}/{alive.length} oy verildi ·{' '}
+        {my.alive
+          ? my.myVote
+            ? `Oyun: ${nameOf(my.myVote)} — süre bitene kadar değiştirebilirsin.`
+            : 'Birini seç, sonra "Oyumu ver"e bas.'
+          : 'Ölüler oy veremez.'}
       </p>
+      <div className="vote-leader">
+        {max === 0
+          ? 'Henüz kimse oy almadı'
+          : leaders.length > 1
+            ? `Berabere: ${leaders.map((p) => p.name).join(', ')} (${max}'er oy)`
+            : `Önde: ${leaders[0].name} (${max} oy)`}
+      </div>
       <div className="vote-grid">
         {cands.map((p) => (
           <VoteCard
             key={p.id}
             p={p}
             selected={my.myVote === p.id}
+            drafting={pending === p.id}
             voted={voted.has(p.id)}
             votes={v.tally[p.id] ?? 0}
+            max={max}
             leading={max > 0 && (v.tally[p.id] ?? 0) === max}
             disabled={!my.alive || p.id === my.id}
-            onClick={() => act(room, { t: 'vote', target: p.id })}
+            onClick={() => pick(p.id)}
           />
         ))}
       </div>
       {my.alive && (
-        <button className={`skip ${my.myVote === 'skip' ? 'selected' : ''}`} onClick={() => act(room, { t: 'vote', target: 'skip' })}>
+        <button
+          className={`skip ${my.myVote === 'skip' ? 'selected' : ''} ${pending === 'skip' ? 'drafting' : ''}`}
+          onClick={() => pick('skip')}
+        >
           Pas geç{v.skipCount > 0 ? ` (${v.skipCount})` : ''}
         </button>
       )}
@@ -392,6 +522,17 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
           .map((p) => p.name)
           .join(', ') || '—'}
       </div>
+      {my.alive && pending && (
+        <div className="vote-confirm">
+          <button className="primary grow" onClick={confirm}>
+            {pending === 'skip' ? 'Pas geç' : `Oyumu ver: ${nameOf(pending)}`}
+            {my.myVote ? ' (değiştir)' : ''}
+          </button>
+          <button className="small-btn" onClick={() => setDraft(null)}>
+            Vazgeç
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -399,8 +540,10 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
 function VoteCard(props: {
   p: PublicSeat;
   selected: boolean;
+  drafting: boolean;
   voted: boolean;
   votes: number;
+  max: number;
   leading: boolean;
   disabled: boolean;
   onClick: () => void;
@@ -408,14 +551,22 @@ function VoteCard(props: {
   const { p } = props;
   return (
     <button
-      className={`vote-card ${props.selected ? 'selected' : ''} ${props.leading ? 'leading' : ''}`}
+      className={`vote-card ${props.selected ? 'selected' : ''} ${props.drafting ? 'drafting' : ''} ${props.leading ? 'leading' : ''}`}
       disabled={props.disabled}
       onClick={props.onClick}
     >
       <Avatar id={p.avatar} size={48} />
       <span className="vote-name">{p.name}</span>
       <span className={`vote-count ${props.votes ? 'has' : ''}`}>{props.votes} oy</span>
+      <span className="vote-bar">
+        <span
+          style={{
+            width: props.max ? `${(props.votes / props.max) * 100}%` : 0,
+          }}
+        />
+      </span>
       {props.voted && <span className="voted-badge">✓ oy verdi</span>}
+      {props.selected && <span className="my-vote-badge">Oyum</span>}
     </button>
   );
 }
@@ -487,9 +638,25 @@ function VoteResult({ room }: { room: RoomView }) {
 
 // ------------------------------------------------------------ bitiş
 
-const WIN_TEXT = { village: '🏡 Köylüler kazandı!', vampires: '🩸 Vampirler kazandı!', jester: '🤡 Soytarı kazandı!' };
+const WIN_TEXT = {
+  village: '🏡 Köylüler kazandı!',
+  vampires: '🩸 Vampirler kazandı!',
+  jester: '🤡 Soytarı kazandı!',
+};
 
-function Ended({ room, my }: { room: RoomView; my: MyView }) {
+/** Bitiş ekranında satırlar: vampirler, özel roller, köylüler */
+const END_GROUPS: {
+  label: string;
+  roles: Role[] | null;
+  showRole?: boolean;
+}[] = [
+  { label: 'Vampirler', roles: ['vampire'] },
+  { label: 'Özel roller', roles: ['doctor', 'seer', 'jester'], showRole: true },
+  { label: 'Köylüler', roles: ['villager'] },
+  { label: 'Rolü bilinmeyen', roles: null },
+];
+
+function Ended({ room, my, onBack }: { room: RoomView; my: MyView; onBack: () => void }) {
   const e = room.ended;
   return (
     <>
@@ -498,18 +665,33 @@ function Ended({ room, my }: { room: RoomView; my: MyView }) {
         {e && <p className="pill">{e.winners.includes(my.id) ? 'Kazandın 🎉' : 'Kaybettin'}</p>}
       </div>
       <div className="stack">
-        {room.players.map((p) => (
-          <div key={p.id} className={`result-row ${e?.winners.includes(p.id) ? 'winner' : ''}`}>
-            <div className="row">
-              <Avatar id={p.avatar} size={36} dim={!p.alive} />
-              <b>{p.name}</b>
-              <span className="pill">{p.role ? ROLE_INFO[p.role].name : '?'}</span>
-              {!p.alive && <small className="muted">{p.removed ? 'çıkarıldı' : 'öldü'}</small>}
+        {END_GROUPS.map((g) => {
+          const ps = room.players.filter((p) => (g.roles ? !!p.role && g.roles.includes(p.role) : !p.role));
+          if (!ps.length) return null;
+          return (
+            <div key={g.label} className="end-group">
+              {!g.showRole && <small className="muted">{g.label}</small>}
+              <div className="end-row">
+                {ps.map((p) => (
+                  <div key={p.id} className="end-cell">
+                    {g.showRole && <small className="muted">{p.role ? ROLE_INFO[p.role].name : ''}</small>}
+                    <div
+                      className={`end-seat ${e?.winners.includes(p.id) ? 'winner' : ''} ${p.alive ? '' : 'dead'}`}
+                      title={p.alive ? undefined : p.removed ? 'Çıkarıldı' : 'Öldü'}
+                    >
+                      <Avatar id={p.avatar} size={52} />
+                      <b>{p.name}</b>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
-      <p className="muted center-text">Moderatör yeni oyunu başlatınca masaya dönülecek.</p>
+      <button className="primary action-btn" onClick={onBack}>
+        Masaya dön →
+      </button>
     </>
   );
 }

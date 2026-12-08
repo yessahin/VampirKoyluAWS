@@ -11,6 +11,7 @@ export class MemoryStore implements Store {
   config: ConfigRec | null = null;
   results: GameResult[] = [];
   avatars = new Map<string, AvatarClaim>();
+  lastSeen = new Map<string, number>();
 
   async getPlayer(id: string) {
     const p = this.players.get(id);
@@ -18,6 +19,12 @@ export class MemoryStore implements Store {
   }
   async putPlayer(p: PlayerRec) {
     this.players.set(p.id, clone(p));
+  }
+  async getLastSeen(pid: string) {
+    return this.lastSeen.get(pid) ?? null;
+  }
+  async setLastSeen(pid: string, at: number) {
+    this.lastSeen.set(pid, at);
   }
   async getRoom(id: string) {
     const r = this.rooms.get(id);
@@ -77,6 +84,7 @@ export class MemoryStore implements Store {
     this.rooms.clear();
     this.results = [];
     this.avatars.clear();
+    this.lastSeen.clear();
     // bağlantılar kalır ama oyuncu/masa bağları sıfırlanır
     for (const c of this.conns.values()) {
       c.playerId = null;

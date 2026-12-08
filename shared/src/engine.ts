@@ -7,7 +7,9 @@ export type PlayerCmd =
   | { t: 'leave'; pid: string }
   | { t: 'nightPick'; pid: string; target: string }
   | { t: 'discuss'; pid: string; choice: 'end' | 'extend' | null }
-  | { t: 'vote'; pid: string; target: string };
+  | { t: 'vote'; pid: string; target: string }
+  /** Bitmiş oyundan sonra yeni oyuna hazırım (oy birliğiyle başlar) */
+  | { t: 'ready'; pid: string; ready: boolean };
 
 /** Moderatör komutları (by = moderatörün adı) */
 export type ModCmd =
@@ -181,6 +183,7 @@ function resetGameFields(r: Room) {
 
 function startGame(r: Room, ctx: Ctx) {
   resetGameFields(r);
+  r.ready = [];
   r.gameNo += 1;
   const deck = shuffle(buildDeck(r.players.length, r.settings), ctx.rand);
   r.players.forEach((p, i) => (p.role = deck[i]));
@@ -248,7 +251,7 @@ function resolveNight(r: Room, ctx: Ctx) {
     killed = victim;
   }
   r.lastProtected = n.doctorTarget;
-  r.morning = { killed };
+  r.morning = { killed, vampiresIdle: tally.size === 0 };
   setPhase(r, 'morning', TIMING.morningSec, ctx.now);
 }
 
@@ -310,6 +313,15 @@ function endGame(r: Room, w: Winner, ctx: Ctx) {
   r.vote = null;
   r.discussion = null;
   setPhase(r, 'ended', null, ctx.now);
+}
+
+/** Bitmiş oyundan sonra masadaki herkes hazırsa (ve başlamaya engel yoksa) yeni oyunu başlat */
+function startIfAllReady(r: Room, ctx: Ctx) {
+  if (inGame(r) || r.gameNo < 1 || !r.players.length) return;
+  const ready = new Set(r.ready ?? []);
+  if (!r.players.every((p) => ready.has(p.id))) return;
+  if (startProblems(r).length) return;
+  startGame(r, ctx);
 }
 
 /** Süre dolduğunda (veya moderatör "ilerlet" dediğinde) bir sonraki aşamaya geç */
@@ -422,6 +434,8 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
       if (!seatOf(r, cmd.pid)) return null;
       if (inGame(r)) fail('Oyun sürerken masadan ayrılamazsın. Moderatöre haber ver.');
       r.players = r.players.filter((p) => p.id !== cmd.pid);
+      r.ready = (r.ready ?? []).filter((id) => id !== cmd.pid);
+      startIfAllReady(r, ctx);
       return r;
     }
 
@@ -455,6 +469,8 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
       }
       if (!inGame(r)) {
         r.players = r.players.filter((p) => p.id !== cmd.pid);
+        r.ready = (r.ready ?? []).filter((id) => id !== cmd.pid);
+        startIfAllReady(r, ctx);
         mod(`${s.name} masadan çıkarıldı`);
         return r;
       }
@@ -500,6 +516,17 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
       resetGameFields(r);
       setPhase(r, 'lobby', null, ctx.now);
       mod('masayı lobiye döndürdü');
+      return r;
+    }
+
+    case 'ready': {
+      if (inGame(r)) fail('Oyun zaten sürüyor.');
+      if (r.gameNo < 1) fail('İlk oyunu moderatör başlatır.');
+      if (!seatOf(r, cmd.pid)) fail('Bu masada oturmuyorsun.');
+      const ready = (r.ready ?? []).filter((id) => id !== cmd.pid);
+      if (cmd.ready) ready.push(cmd.pid);
+      r.ready = ready;
+      startIfAllReady(r, ctx);
       return r;
     }
 

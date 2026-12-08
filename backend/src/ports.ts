@@ -32,6 +32,9 @@ export interface ConfigRec {
 export interface Store {
   getPlayer(id: string): Promise<PlayerRec | null>;
   putPlayer(p: PlayerRec): Promise<void>;
+  /** Oyuncunun son bağlantısının koptuğu an (oyuncu kaydından ayrı tutulur, üzerine yazma yarışı olmasın) */
+  getLastSeen(pid: string): Promise<number | null>;
+  setLastSeen(pid: string, at: number): Promise<void>;
 
   getRoom(id: string): Promise<Room | null>;
   listRooms(): Promise<Room[]>;

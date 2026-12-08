@@ -22,6 +22,9 @@ import type { ConnRec, PlayerRec, Push, Store, Timers } from './ports';
 
 export const newId = (bytes = 9) => randomBytes(bytes).toString('base64url');
 
+/** Bağlantısı kopuk ve masada olmayan oyuncunun karakteri bu süreden sonra başkasına açılır */
+export const AVATAR_IDLE_MS = 3 * 60 * 60 * 1000;
+
 export interface AppOptions {
   adminKey: () => Promise<string>;
   now?: () => number;
@@ -52,7 +55,7 @@ export class App {
   }
 
   async onDisconnect(connId: string) {
-    await this.store.deleteConn(connId);
+    await this.dropConn(connId);
   }
 
   async onTimer(roomId: string) {
@@ -126,7 +129,10 @@ export class App {
           if (room && (room.players.some((s) => s.id === p.id) || room.pending.some((s) => s.id === p.id)))
             throw new GameError('Karakterini masadan ayrılınca değiştirebilirsin.');
         }
-        if (!(await this.store.claimAvatar({ avatar: msg.avatar, pid: p.id, name: p.name }))) {
+        const claim = { avatar: msg.avatar, pid: p.id, name: p.name };
+        let claimed = await this.store.claimAvatar(claim);
+        if (!claimed && (await this.freeIdleAvatars(msg.avatar))) claimed = await this.store.claimAvatar(claim);
+        if (!claimed) {
           await this.send(conn.id, await this.avatarsMsg());
           throw new GameError('Bu karakteri az önce başkası aldı, başka birini seç.');
         }
@@ -312,7 +318,44 @@ export class App {
 
   private async send(connId: string, msg: ServerMsg) {
     const ok = await this.push.send(connId, msg);
-    if (!ok) await this.store.deleteConn(connId);
+    if (!ok) await this.dropConn(connId);
+  }
+
+  /** Bağlantıyı siler ve oyuncunun son görülme anını yazar */
+  private async dropConn(connId: string) {
+    const conn = await this.store.getConn(connId);
+    await this.store.deleteConn(connId);
+    if (conn?.playerId) await this.store.setLastSeen(conn.playerId, this.now());
+  }
+
+  /**
+   * Sahibi AVATAR_IDLE_MS'den uzun süredir bağlı değilse ve bir masada oturmuyorsa karakteri bırakır.
+   * `only` verilirse yalnızca o karaktere bakar. Bırakılan karakter varsa true.
+   */
+  private async freeIdleAvatars(only?: string): Promise<boolean> {
+    const [claims, conns] = await Promise.all([this.store.listAvatarClaims(), this.store.listConns()]);
+    const online = new Set(conns.map((c) => c.playerId).filter(Boolean));
+    const suspects = claims.filter((c) => (!only || c.avatar === only) && !online.has(c.pid));
+    const freed = await Promise.all(
+      suspects.map(async (c) => {
+        const [p, seen] = await Promise.all([this.store.getPlayer(c.pid), this.store.getLastSeen(c.pid)]);
+        if (p) {
+          if (this.now() - (seen ?? p.createdAt) < AVATAR_IDLE_MS) return false;
+          if (p.roomId) {
+            const room = await this.store.getRoom(p.roomId);
+            if (room && (room.players.some((s) => s.id === p.id) || room.pending.some((s) => s.id === p.id))) return false;
+          }
+          if (p.avatar === c.avatar) {
+            p.avatar = null;
+            await this.store.putPlayer(p);
+          }
+        }
+        await this.store.releaseAvatar(c.avatar, c.pid);
+        this.log(`Karakter boşa çıktı: ${c.avatar} (${c.name}, ${Math.round(AVATAR_IDLE_MS / 3_600_000)} saattir yok)`);
+        return true;
+      }),
+    );
+    return freed.some(Boolean);
   }
 
   private roomMsg(room: Room, p: PlayerRec | null): ServerMsg {
@@ -386,6 +429,7 @@ export class App {
   }
 
   private async avatarsMsg(): Promise<ServerMsg> {
+    await this.freeIdleAvatars();
     const taken: Record<string, { pid: string; name: string }> = {};
     for (const c of await this.store.listAvatarClaims()) taken[c.avatar] = { pid: c.pid, name: c.name };
     return { type: 'avatars', taken };

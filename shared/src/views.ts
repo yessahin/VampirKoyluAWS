@@ -30,6 +30,8 @@ export interface RoomView {
   settings: Settings;
   players: PublicSeat[];
   pendingCount: number;
+  /** Yeni oyuna hazır olanlar (bitmiş oyundan sonra) */
+  ready: string[];
   /** Bu masada oyunda olan roller (herkes bilir) */
   activeRoles: Role[];
   night: {
@@ -84,6 +86,8 @@ export interface MyView {
   seerLog: { day: number; target: string; isVampire: boolean }[];
   discussChoice: 'end' | 'extend' | null;
   myVote: string | null;
+  /** Vampirse: dün gece takım kimseyi seçmedi */
+  vampiresIdle: boolean;
 }
 
 export interface ModView {
@@ -173,11 +177,13 @@ export function roomView(r: Room, viewerId: string | null): RoomView {
       role: ended || p.revealed || p.id === viewerId ? p.role : null,
     })),
     pendingCount: r.pending.length,
+    ready: (r.ready ?? []).filter((id) => r.players.some((p) => p.id === id)),
     activeRoles: activeRoles(r.settings),
     night: r.night
       ? { order: r.night.order, stepIndex: r.night.stepIndex, stepStarts: r.night.stepStarts, endsAt: r.night.endsAt }
       : null,
-    morning: r.morning,
+    // vampiresIdle herkese gösterilmez: doktorun kurtardığı gecelerden ayırt edilmesin
+    morning: r.morning ? { killed: r.morning.killed } : null,
     discussion: r.discussion
       ? {
           endCount: r.discussion.end.length,
@@ -241,6 +247,7 @@ export function myView(r: Room, pid: string): MyView {
     seerLog: role === 'seer' ? r.seerLog.filter((e) => e.seerId === pid).map(({ day, target, isVampire: v }) => ({ day, target, isVampire: v })) : [],
     discussChoice: r.discussion?.end.includes(pid) ? 'end' : r.discussion?.extend.includes(pid) ? 'extend' : null,
     myVote: r.vote?.votes[pid] ?? null,
+    vampiresIdle: isVampire && r.phase === 'morning' && !!r.morning?.vampiresIdle,
   };
 }
 
