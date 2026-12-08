@@ -363,6 +363,7 @@ function SettingsForm({
       </label>
       {toggle('doctor', 'Doktor')}
       {toggle('seer', 'Avcı')}
+      {toggle('gunslinger', 'Silahşör')}
       {toggle('jester', 'Soytarı')}
       <hr />
       {num('nightStepSec', 'Vampir adımı süresi (doktor/avcı 8 sn)', { min: 10, max: 60, step: 5, unit: 'sn' })}

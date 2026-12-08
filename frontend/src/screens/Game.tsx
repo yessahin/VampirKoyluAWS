@@ -64,7 +64,95 @@ export function Game({ room, my }: { room: RoomView; my: MyView }) {
       {inGame && my.alive && <SoundOffBanner room={room} />}
       {inGame && !my.alive && <div className="banner dead">💀 Öldün. Konuşma, gözlerini gece kapalı tut. Oyunu izleyebilirsin.</div>}
       {inGame && my.role && room.phase !== 'roles' && room.phase !== 'intro' && !night && <RoleCard my={my} room={room} />}
+      {inGame && <ShotBanner room={room} />}
+      {inGame && my.alive && DAY_PHASES.includes(room.phase) && <SecretAction room={room} my={my} />}
       <Phase room={room} my={my} />
+    </div>
+  );
+}
+
+const DAY_PHASES: RoomView['phase'][] = ['morning', 'discussion', 'vote'];
+
+/** Bugün silahşör birini vurduysa herkese duyur */
+function ShotBanner({ room }: { room: RoomView }) {
+  if (!['morning', 'discussion', 'vote', 'voteResult'].includes(room.phase)) return null;
+  const today = room.shots.filter((s) => s.day === room.day);
+  if (!today.length) return null;
+  return (
+    <>
+      {today.map((s) => {
+        const by = room.players.find((p) => p.id === s.by);
+        const t = room.players.find((p) => p.id === s.target);
+        if (!by || !t) return null;
+        return (
+          <div key={s.by} className="banner shot">
+            <div className="row shot-row">
+              <Avatar id={by.avatar} size={40} />
+              <span className="shot-gun">🔫</span>
+              <Avatar id={t.avatar} size={40} dim />
+            </div>
+            <div>
+              <b>{by.name}</b> silahşörmüş! <b>{t.name}</b> vuruldu
+              {t.role ? ` (${ROLE_INFO[t.role].name})` : ''}.
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Gündüz hayatta olan herkeste aynı görünen "Gizli eylem" düğmesi: ekrana bakan biri kimin
+ * silahşör olduğunu düğmeden anlayamasın. Sadece silahşör açınca hedef seçebilir.
+ */
+function SecretAction({ room, my }: { room: RoomView; my: MyView }) {
+  const [openAt, setOpenAt] = useState<number | null>(null);
+  const open = openAt === room.phaseNo;
+  if (!open) {
+    return (
+      <button className="secret-btn" onClick={() => setOpenAt(room.phaseNo)}>
+        🤫 Gizli eylem
+      </button>
+    );
+  }
+  const close = () => setOpenAt(null);
+  if (!my.gun?.canShoot) {
+    return (
+      <div className="card center small">
+        <p>{my.gun?.used ? 'Tek kurşununu kullandın.' : 'Gündüz kullanabileceğin gizli bir eylemin yok.'}</p>
+        <button className="small-btn" onClick={close}>
+          Kapat
+        </button>
+      </div>
+    );
+  }
+  const targets = room.players.filter((p) => p.alive && p.id !== my.id);
+  return (
+    <div className="card stack gun-card">
+      <div className="row-between">
+        <b>🔫 Tek kurşunun var — kimi vuracaksın?</b>
+        <button className="small-btn" onClick={close}>
+          Kapat
+        </button>
+      </div>
+      <small className="muted">Vurduğun kişi hemen ölür ve herkes senin silahşör olduğunu öğrenir. Bir kez kullanılır.</small>
+      <div className="target-grid">
+        {targets.map((p) => (
+          <Confirm
+            key={p.id}
+            className="target"
+            text={`${p.name} vurulsun mu? Rolün herkese açıklanacak ve kurşunun bitecek.`}
+            onYes={() => {
+              act(room, { t: 'shoot', target: p.id });
+              close();
+            }}
+          >
+            <Avatar id={p.avatar} size={52} />
+            <span>{p.name}</span>
+          </Confirm>
+        ))}
+      </div>
     </div>
   );
 }
@@ -225,6 +313,7 @@ function RulesSummary({ room }: { room: RoomView }) {
         {s.vampireCount} Vampir
         {s.doctor && ' · Doktor'}
         {s.seer && ' · Avcı'}
+        {s.gunslinger && ' · Silahşör'}
         {s.jester && ' · Soytarı'} · Köylüler
       </div>
       <div className="muted">
@@ -684,7 +773,7 @@ const END_GROUPS: {
   showRole?: boolean;
 }[] = [
   { label: 'Vampirler', roles: ['vampire'] },
-  { label: 'Özel roller', roles: ['doctor', 'seer', 'jester'], showRole: true },
+  { label: 'Özel roller', roles: ['doctor', 'seer', 'gunslinger', 'jester'], showRole: true },
   { label: 'Köylüler', roles: ['villager'] },
   { label: 'Rolü bilinmeyen', roles: null },
 ];

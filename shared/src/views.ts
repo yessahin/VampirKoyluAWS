@@ -70,6 +70,8 @@ export interface RoomView {
     revote: boolean;
   } | null;
   ended: { winner: Winner; winners: string[] } | null;
+  /** Silahşör atışları: kim, kimi, kaçıncı gün (herkese açık) */
+  shots: { by: string; target: string; day: number }[];
 }
 
 export interface MyView {
@@ -94,6 +96,8 @@ export interface MyView {
   myVote: string | null;
   /** Vampirse: dün gece takım kimseyi seçmedi */
   vampiresIdle: boolean;
+  /** Silahşörse: şu an vurabilir mi, kurşunu kullandı mı */
+  gun: { canShoot: boolean; used: boolean } | null;
 }
 
 export interface ModView {
@@ -136,6 +140,7 @@ export function activeRoles(s: Settings): Role[] {
   const roles: Role[] = ['vampire'];
   if (s.doctor) roles.push('doctor');
   if (s.seer) roles.push('seer');
+  if (s.gunslinger) roles.push('gunslinger');
   if (s.jester) roles.push('jester');
   roles.push('villager');
   return roles;
@@ -222,6 +227,7 @@ export function roomView(r: Room, viewerId: string | null): RoomView {
       : null,
     voteResult,
     ended: ended && r.winner ? { winner: r.winner, winners: r.winners } : null,
+    shots: (r.shots ?? []).map(({ by, target, day }) => ({ by, target, day })),
   };
 }
 
@@ -263,6 +269,14 @@ export function myView(r: Room, pid: string): MyView {
     discussChoice: r.discussion?.end.includes(pid) ? 'end' : r.discussion?.extend.includes(pid) ? 'extend' : null,
     myVote: r.vote?.votes[pid] ?? null,
     vampiresIdle: isVampire && r.phase === 'morning' && !!r.morning?.vampiresIdle,
+    gun:
+      role === 'gunslinger'
+        ? (() => {
+            const used = (r.shots ?? []).some((x) => x.by === pid);
+            const day = r.phase === 'morning' || r.phase === 'discussion' || r.phase === 'vote';
+            return { used, canShoot: alive && !used && day };
+          })()
+        : null,
   };
 }
 

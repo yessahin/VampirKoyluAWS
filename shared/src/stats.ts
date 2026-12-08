@@ -25,7 +25,7 @@ export function computeStats(results: GameResult[]): Stats {
   const wins = { village: 0, vampires: 0, jester: 0 };
   const vamp = new Map<string, number>();
   const players = new Map<string, { name: string; wins: number; games: number }>();
-  const roles: Role[] = ['vampire', 'villager', 'doctor', 'seer', 'jester'];
+  const roles: Role[] = ['vampire', 'villager', 'doctor', 'seer', 'gunslinger', 'jester'];
   const roleWins = Object.fromEntries(roles.map((r) => [r, { games: 0, wins: 0 }])) as Stats['roleWins'];
   for (const g of results) {
     wins[g.winner] += 1;

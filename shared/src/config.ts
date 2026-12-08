@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS: Settings = {
   doctor: true,
   seer: true,
   jester: false,
+  gunslinger: true,
   nightStepSec: 10,
   discussionSec: 180,
   voteSec: 20,
@@ -59,6 +60,11 @@ export const ROLE_INFO: Record<Role, { name: string; team: 'village' | 'vampires
     name: 'Avcı',
     team: 'village',
     desc: 'Her gece birinin izini sür ve rolünü öğren. Bilgini dikkatli kullan.',
+  },
+  gunslinger: {
+    name: 'Silahşör',
+    team: 'village',
+    desc: 'Köylülerin yanındasın. Oyun boyunca tek kurşunun var: gündüz (sabah, tartışma ya da oylamada) birini vurup hemen öldürebilirsin. Vurduğun an herkes senin silahşör olduğunu öğrenir. Gece uyursun.',
   },
   jester: {
     name: 'Soytarı',

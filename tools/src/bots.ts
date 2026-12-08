@@ -101,7 +101,7 @@ ${p.name} bağlantısı koparılıyor (yeniden bağlanma testi)…`);
   admin.send({ type: 'admin', action: { a: 'refresh' } });
   const fin = (await admin.wait((m) => m.type === 'admin')) as Extract<ServerMsg, { type: 'admin' }>;
   console.log(`İstatistik: ${fin.state.stats.games} oyun, kazananlar ${JSON.stringify(fin.state.stats.wins)}`);
-  const unexpected = errors.filter((e) => !/sıran değil|zaten|Geçersiz hedef|Şu an|başkası aldı/.test(e));
+  const unexpected = errors.filter((e) => !/sıran değil|zaten|Geçersiz hedef|Şu an|başkası aldı|Ölüler oyuna katılamaz/.test(e));
   console.log(`Sunucu hata mesajı: ${errors.length} (beklenmeyen: ${unexpected.length})`);
   unexpected.slice(0, 10).forEach((e) => console.log('  ' + e));
   console.log(`Yeniden bağlanma: ${reconnectOk ? 'tamam' : 'BAŞARISIZ'}`);

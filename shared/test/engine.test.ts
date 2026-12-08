@@ -89,11 +89,11 @@ describe('lobi', () => {
     expect(g.room.players[0].avatar).toBe(AVATAR_IDS[42]);
   });
 
-  it('varsayılan rol dağılımı: 2 vampir, doktor, gözcü, soytarı yok', () => {
+  it('varsayılan rol dağılımı: 2 vampir, doktor, avcı, silahşör, soytarı yok', () => {
     const g = new Game(8);
     g.do({ t: 'start', by: 'mod' });
     const roles = g.room.players.map((p) => p.role).sort();
-    expect(roles).toEqual(['doctor', 'seer', 'vampire', 'vampire', 'villager', 'villager', 'villager', 'villager']);
+    expect(roles).toEqual(['doctor', 'gunslinger', 'seer', 'vampire', 'vampire', 'villager', 'villager', 'villager']);
   });
 
   it('dengesiz ayarlarla başlatılamaz', () => {
@@ -481,5 +481,87 @@ describe('oyun sürerken ayrılma', () => {
     g.tick();
     expect(g.room.phase).toBe('ended');
     expect(g.room.players.some((p) => p.id === 'p5')).toBe(false);
+  });
+});
+
+describe('silahşör', () => {
+  // p0,p1 vampir; p2 doktor; p3 avcı; p4 silahşör; p5..p7 köylü
+  const ROLES: Role[] = ['vampire', 'vampire', 'doctor', 'seer', 'gunslinger', 'villager', 'villager', 'villager'];
+  const day = () => {
+    const g = new Game(8).start(ROLES);
+    g.night({});
+    return g.tickUntil('discussion');
+  };
+
+  it('gündüz birini vurur: hedef ölür, silahşörün rolü herkese açılır', () => {
+    const g = day();
+    g.do({ t: 'shoot', pid: 'p4', target: 'p0' });
+    expect(g.seat('p0').alive).toBe(false);
+    expect(g.seat('p4').revealed).toBe(true);
+    const v = roomView(g.room, 'p5');
+    expect(v.players.find((p) => p.id === 'p4')!.role).toBe('gunslinger');
+    expect(v.players.find((p) => p.id === 'p0')!.role).toBe('vampire'); // ölenin rolü açıklanır ayarı açık
+    expect(v.shots).toEqual([{ by: 'p4', target: 'p0', day: 1 }]);
+  });
+
+  it('oyun boyunca tek kurşun', () => {
+    const g = day();
+    g.do({ t: 'shoot', pid: 'p4', target: 'p5' });
+    expect(myView(g.room, 'p4').gun).toEqual({ used: true, canShoot: false });
+    expectError(g, { t: 'shoot', pid: 'p4', target: 'p6' }, /Tek kurşun/);
+    g.tickUntil('night');
+    g.night({});
+    g.tickUntil('discussion');
+    expectError(g, { t: 'shoot', pid: 'p4', target: 'p6' }, /Tek kurşun/);
+  });
+
+  it('sadece gündüz: gece ve oylama sonucunda vuramaz; sabah, tartışma ve oylamada vurabilir', () => {
+    const g = new Game(8).start(ROLES);
+    g.tickUntil('night');
+    expectError(g, { t: 'shoot', pid: 'p4', target: 'p0' }, /gündüz/);
+    expect(myView(g.room, 'p4').gun).toEqual({ used: false, canShoot: false });
+    g.night({});
+    expect(g.room.phase).toBe('morning');
+    expect(myView(g.room, 'p4').gun!.canShoot).toBe(true);
+    g.voteAll({ p5: 'p6' }).tick();
+    expect(g.room.phase).toBe('voteResult');
+    expectError(g, { t: 'shoot', pid: 'p4', target: 'p0' }, /gündüz/);
+  });
+
+  it('silahşör olmayan, ölü silahşör, kendini ya da ölüyü vuramaz', () => {
+    const g = new Game(8).start(ROLES);
+    g.night({ vampire: [['p0', 'p7'], ['p1', 'p7']] });
+    expectError(g, { t: 'shoot', pid: 'p5', target: 'p0' }, /Silahın yok/);
+    expectError(g, { t: 'shoot', pid: 'p4', target: 'p4' }, /Kendini/);
+    expectError(g, { t: 'shoot', pid: 'p4', target: 'p7' }, /Geçersiz hedef/);
+    g.do({ t: 'kick', by: 'm', pid: 'p4' });
+    expectError(g, { t: 'shoot', pid: 'p4', target: 'p0' }, /Ölüler/);
+  });
+
+  it('oylamada vurulanın oyları ve ona verilen oylar silinir', () => {
+    const g = day();
+    g.voteAll({ p0: 'p5', p1: 'p5', p5: 'p0', p6: 'p0' });
+    g.do({ t: 'shoot', pid: 'p4', target: 'p5' });
+    expect(Object.keys(g.room.vote!.votes)).toEqual(['p6']);
+  });
+
+  it('son vampiri vurunca köy hemen kazanır; silahşör köylülerle kazanır', () => {
+    const g = new Game(8).start(ROLES);
+    g.night({});
+    g.voteAll({ p2: 'p0', p3: 'p0', p4: 'p0', p5: 'p0' }).tickUntil('discussion');
+    g.do({ t: 'shoot', pid: 'p4', target: 'p1' });
+    expect(g.room.phase).toBe('ended');
+    expect(g.room.winner).toBe('village');
+    expect(g.room.winners).toContain('p4');
+  });
+
+  it('kapalıysa desteye girmez; yeni oyunda kurşun yenilenir', () => {
+    const off = new Game(8, { gunslinger: false });
+    off.do({ t: 'start', by: 'mod' });
+    expect(off.room.players.some((p) => p.role === 'gunslinger')).toBe(false);
+    const g = day();
+    g.do({ t: 'shoot', pid: 'p4', target: 'p5' });
+    g.do({ t: 'reset', by: 'mod' });
+    expect(g.room.shots ?? []).toEqual([]);
   });
 });

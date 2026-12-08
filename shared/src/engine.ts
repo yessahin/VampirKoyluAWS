@@ -9,6 +9,8 @@ export type PlayerCmd =
   | { t: 'discuss'; pid: string; choice: 'end' | 'extend' | null }
   | { t: 'vote'; pid: string; target: string }
   | { t: 'unvote'; pid: string }
+  /** Silahşör gündüz birini vurur (oyun başına bir kez) */
+  | { t: 'shoot'; pid: string; target: string }
   /** Bitmiş oyundan sonra yeni oyuna hazırım (oy birliğiyle başlar) */
   | { t: 'ready'; pid: string; ready: boolean };
 
@@ -106,6 +108,7 @@ export function sanitizeSettings(base: Settings, patch: Partial<Settings>): Sett
     doctor: !!m.doctor,
     seer: !!m.seer,
     jester: !!m.jester,
+    gunslinger: !!m.gunslinger,
     nightStepSec: clamp(m.nightStepSec, 10, 90, base.nightStepSec),
     discussionSec: clamp(m.discussionSec, 30, 900, base.discussionSec),
     voteSec: clamp(m.voteSec, 10, 180, base.voteSec),
@@ -127,7 +130,7 @@ export function startProblems(r: Room): string[] {
   if (n < LIMITS.minPlayers) out.push(`En az ${LIMITS.minPlayers} oyuncu gerekli (şu an ${n}).`);
   const noAvatar = r.players.filter((p) => !p.avatar).length;
   if (noAvatar > 0) out.push(`${noAvatar} kişi avatar seçmedi.`);
-  const specials = s.vampireCount + (s.doctor ? 1 : 0) + (s.seer ? 1 : 0) + (s.jester ? 1 : 0);
+  const specials = s.vampireCount + (s.doctor ? 1 : 0) + (s.seer ? 1 : 0) + (s.jester ? 1 : 0) + (s.gunslinger ? 1 : 0);
   if (specials > n) out.push(`Seçilen roller (${specials}) oyuncu sayısından fazla.`);
   if (s.vampireCount >= n - s.vampireCount) out.push('Vampir sayısı diğerlerinden az olmalı.');
   if (r.pending.length > 0) out.push(`${r.pending.length} kişi onay bekliyor.`);
@@ -140,6 +143,7 @@ export function buildDeck(n: number, s: Settings): Role[] {
   if (s.doctor) deck.push('doctor');
   if (s.seer) deck.push('seer');
   if (s.jester) deck.push('jester');
+  if (s.gunslinger) deck.push('gunslinger');
   while (deck.length < n) deck.push('villager');
   return deck;
 }
@@ -166,6 +170,7 @@ function resetGameFields(r: Room) {
   r.night = null;
   r.lastProtected = null;
   r.seerLog = [];
+  r.shots = [];
   r.morning = null;
   r.discussion = null;
   r.vote = null;
@@ -401,6 +406,11 @@ function removeFromGame(r: Room, s: Seat, ctx: Ctx) {
   s.alive = false;
   s.removed = true;
   s.revealed = r.settings.revealOnDeath;
+  afterDeath(r, s, ctx);
+}
+
+/** Oyun ortasında (oylama dışında) ölen/çıkan oyuncunun izlerini temizler, kazananı ve aşamayı yeniden değerlendirir */
+function afterDeath(r: Room, s: Seat, ctx: Ctx) {
   if (r.night) {
     delete r.night.vampirePicks[s.id];
     for (const [k, v] of Object.entries(r.night.vampirePicks)) if (v === s.id) delete r.night.vampirePicks[k];
@@ -606,6 +616,22 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
       }
       // Oylama süre sonuna kadar açık kalır: herkes oy verse de fikir değiştirilebilir
       v.votes[cmd.pid] = cmd.target;
+      return r;
+    }
+
+    case 'shoot': {
+      if (r.phase !== 'morning' && r.phase !== 'discussion' && r.phase !== 'vote') fail('Silah sadece gündüz kullanılabilir.');
+      const me = mustAlive(r, cmd.pid);
+      if (me.role !== 'gunslinger') fail('Silahın yok.');
+      if ((r.shots ?? []).some((x) => x.by === me.id)) fail('Tek kurşunun vardı, kullandın.');
+      const t = seatOf(r, cmd.target);
+      if (!t || !t.alive) fail('Geçersiz hedef.');
+      if (t!.id === me.id) fail('Kendini vuramazsın.');
+      r.shots = [...(r.shots ?? []), { by: me.id, target: t!.id, day: r.day, at: ctx.now }];
+      me.revealed = true;
+      t!.alive = false;
+      t!.revealed = r.settings.revealOnDeath;
+      afterDeath(r, t!, ctx);
       return r;
     }
 

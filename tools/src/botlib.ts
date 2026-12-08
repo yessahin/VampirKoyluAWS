@@ -108,6 +108,11 @@ export function playerBrain(b: Bot) {
       );
       if (cands.length) act('night', { t: 'nightPick', target: pick(cands).id });
     }
+    // Silahşör bot: tartışmada %40 ihtimalle rastgele birini vurur (oyun başına bir kez)
+    if (r.phase === 'discussion' && my.gun?.canShoot && Math.random() < 0.4) {
+      const others = alive.filter((p) => p.id !== my.id);
+      if (others.length) act('shoot', { t: 'shoot', target: pick(others).id }, 150);
+    }
     if (r.phase === 'discussion' && my.alive && !my.discussChoice) act('discuss', { t: 'discuss', choice: 'end' }, 300 + Math.random() * 2000);
     if (r.phase === 'vote' && my.alive && !my.myVote) {
       const pool = alive.filter((p) => p.id !== my.id && (!r.vote!.candidates || r.vote!.candidates.includes(p.id)));

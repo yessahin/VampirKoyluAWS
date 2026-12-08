@@ -1,4 +1,4 @@
-export type Role = 'vampire' | 'villager' | 'doctor' | 'seer' | 'jester';
+export type Role = 'vampire' | 'villager' | 'doctor' | 'seer' | 'jester' | 'gunslinger';
 export type NightStepKind = 'vampire' | 'doctor' | 'seer';
 export type Phase =
   | 'lobby'
@@ -18,6 +18,8 @@ export interface Settings {
   doctor: boolean;
   seer: boolean;
   jester: boolean;
+  /** Silahşör: gündüz bir kez birini vurabilir, vurunca rolü açıklanır */
+  gunslinger: boolean;
   nightStepSec: number;
   discussionSec: number;
   voteSec: number;
@@ -83,6 +85,14 @@ export interface SeerEntry {
   role?: Role;
 }
 
+/** Silahşörün atışı (herkese açık) */
+export interface ShotEntry {
+  by: string;
+  target: string;
+  day: number;
+  at: number;
+}
+
 export interface DiscussionState {
   end: string[];
   extend: string[];
@@ -130,6 +140,8 @@ export interface Room {
   night: NightState | null;
   lastProtected: string | null;
   seerLog: SeerEntry[];
+  /** Bu oyunda silahşör atışları (eski kayıtlarda yok) */
+  shots?: ShotEntry[];
   /** vampiresIdle: vampirler gece kimseyi seçmedi (sadece vampirlere gösterilir) */
   morning: { killed: string | null; vampiresIdle?: boolean } | null;
   discussion: DiscussionState | null;
