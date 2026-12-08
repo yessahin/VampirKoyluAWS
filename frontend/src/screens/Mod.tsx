@@ -27,7 +27,16 @@ export function ModApp() {
 
   if (needName || !me) return <Register title="Moderatör girişi" />;
   if (!me.isMod) return <ModLogin />;
-  if (watching) return <ManageRoom roomId={watching} onBack={() => setWatching(null)} />;
+  if (watching)
+    return (
+      <ManageRoom
+        roomId={watching}
+        onBack={() => {
+          client.unwatch();
+          setWatching(null);
+        }}
+      />
+    );
   return <ModHome onManage={(id) => {
     client.send({ type: 'watchRoom', roomId: id });
     setWatching(id);

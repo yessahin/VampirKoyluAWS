@@ -212,6 +212,12 @@ export class App {
       case 'mod': {
         const p = await this.mustMod(conn);
         const room = await this.mutateRoom(msg.roomId, { ...msg.action, by: p.name } as Cmd);
+        // Bağlantı yenilenip masa bilgisi kaybolduysa moderatörü masaya yeniden bağla ve güncel durumu gönder
+        if (room && conn.roomId !== msg.roomId) {
+          conn.roomId = msg.roomId;
+          await this.store.putConn(conn);
+          await this.sendRoom(conn.id, msg.roomId);
+        }
         // Reddedilen / lobiden çıkarılan oyuncunun bağlantısını masadan ayır
         if ((msg.action.t === 'reject' || msg.action.t === 'kick') && room) {
           const pid = msg.action.pid;

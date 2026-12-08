@@ -58,6 +58,9 @@ class Client {
   private retry = 0;
   private samples: { rtt: number; offset: number }[] = [];
   private onceAfterOpen: ClientMsg[] = [];
+  /** Moderatörün izlediği masa: bağlantı koparsa yeniden bağlanınca sunucuya tekrar bildirilir */
+  private watched: string | null = null;
+  private rewatch = false;
   private lastTick = 0;
 
   constructor() {
@@ -88,6 +91,7 @@ class Client {
     this.ws = ws;
     ws.onopen = () => {
       this.retry = 0;
+      this.rewatch = true;
       this.set({ status: 'open' });
       const saved = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null');
       this.raw({ type: 'hello', playerId: saved?.id, token: saved?.token });
@@ -109,7 +113,13 @@ class Client {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
   }
 
+  /** Moderatör masa listesine döndü: yeniden bağlanınca o masayı tekrar izleme */
+  unwatch = () => {
+    this.watched = null;
+  };
+
   send = (msg: ClientMsg) => {
+    if (msg.type === 'watchRoom') this.watched = msg.roomId;
     if (this.ws?.readyState === WebSocket.OPEN) this.raw(msg);
     else this.onceAfterOpen.push(msg);
   };
@@ -142,6 +152,11 @@ class Client {
       case 'welcome':
         localStorage.setItem(LS_KEY, JSON.stringify({ id: m.me.id, token: m.token }));
         this.set({ me: m.me, needName: false });
+        // Yeni bağlantıda sunucu izlenen masayı bilmez: hello işlendikten sonra yeniden izle
+        if (this.rewatch) {
+          this.rewatch = false;
+          if (this.watched && m.me.isMod) this.raw({ type: 'watchRoom', roomId: this.watched });
+        }
         break;
       case 'needName':
         localStorage.removeItem(LS_KEY);
