@@ -327,9 +327,9 @@ function SettingsForm({
       {toggle('seer', 'Gözcü')}
       {toggle('jester', 'Soytarı')}
       <hr />
-      {num('nightStepSec', 'Gece adımı süresi', { min: 15, max: 60, step: 5, unit: 'sn' })}
+      {num('nightStepSec', 'Gece adımı süresi', { min: 10, max: 60, step: 5, unit: 'sn' })}
       {num('discussionSec', 'Tartışma süresi', { min: 60, max: 600, step: 30, unit: 'dk', div: 60 })}
-      {num('voteSec', 'Oylama süresi', { min: 20, max: 120, step: 5, unit: 'sn' })}
+      {num('voteSec', 'Oylama süresi', { min: 10, max: 120, step: 5, unit: 'sn' })}
       <hr />
       {toggle('revealOnDeath', 'Ölenin rolü açıklansın')}
       {toggle('showVoteDetails', 'Kim kime oy verdi gösterilsin')}

@@ -107,7 +107,7 @@ export function sanitizeSettings(base: Settings, patch: Partial<Settings>): Sett
     jester: !!m.jester,
     nightStepSec: clamp(m.nightStepSec, 10, 90, base.nightStepSec),
     discussionSec: clamp(m.discussionSec, 30, 900, base.discussionSec),
-    voteSec: clamp(m.voteSec, 15, 180, base.voteSec),
+    voteSec: clamp(m.voteSec, 10, 180, base.voteSec),
     revealOnDeath: !!m.revealOnDeath,
     tieRule: m.tieRule === 'revote' ? 'revote' : 'none',
     doctorSelfProtect: !!m.doctorSelfProtect,

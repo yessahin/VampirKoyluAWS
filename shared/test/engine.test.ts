@@ -114,7 +114,7 @@ describe('gece', () => {
     const g = new Game(8).start(ROLES8).tickUntil('night');
     const n = g.room.night!;
     expect(n.order).toEqual(['vampire', 'doctor', 'seer']);
-    expect(n.stepStarts[1] - n.stepStarts[0]).toBe(25_000);
+    expect(n.stepStarts[1] - n.stepStarts[0]).toBe(g.room.settings.nightStepSec * 1000);
     expect(myView(g.room, 'p2').nightSignal).toBe(2);
     expect(myView(g.room, 'p4').nightSignal).toBeNull();
   });
