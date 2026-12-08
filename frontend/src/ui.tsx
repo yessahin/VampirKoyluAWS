@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import QRCode from 'qrcode';
 import { AVATARS, type AvatarKind, type Phase, type PublicSeat, type RoomView } from '@vk/shared';
 import { client, useNet } from './net';
 import { CharacterArt } from './avatarArt';
@@ -191,5 +192,20 @@ export function Confirm({ text, onYes, children, className }: { text: string; on
     <button className={className} onClick={() => window.confirm(text) && onYes()}>
       {children}
     </button>
+  );
+}
+
+/** Metni QR kod olarak gösterir (davet linkleri) */
+export function Qr({ text, label }: { text: string; label: string }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    QRCode.toDataURL(text, { width: 480, margin: 1 }).then(setSrc);
+  }, [text]);
+  return (
+    <div className="qr">
+      {src && <img src={src} alt={label} />}
+      <b>{label}</b>
+      <small className="muted">{text}</small>
+    </div>
   );
 }

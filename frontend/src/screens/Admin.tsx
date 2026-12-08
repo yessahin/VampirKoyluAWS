@@ -1,24 +1,9 @@
 import { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { ROLE_INFO, type Role } from '@vk/shared';
 import { client, useNet } from '../net';
-import { Confirm, PHASE_LABEL } from '../ui';
+import { Confirm, PHASE_LABEL, Qr } from '../ui';
 
 const SS_KEY = 'vk-admin';
-
-function Qr({ text, label }: { text: string; label: string }) {
-  const [src, setSrc] = useState('');
-  useEffect(() => {
-    QRCode.toDataURL(text, { width: 480, margin: 1 }).then(setSrc);
-  }, [text]);
-  return (
-    <div className="qr">
-      {src && <img src={src} alt={label} />}
-      <b>{label}</b>
-      <small className="muted">{text}</small>
-    </div>
-  );
-}
 
 export function AdminApp() {
   const { admin, status } = useNet();

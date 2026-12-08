@@ -23,7 +23,6 @@ export function Register({ title = 'Vampir Köylü' }: { title?: string }) {
           Devam
         </button>
       </form>
-      <SbgBadge />
     </div>
   );
 }

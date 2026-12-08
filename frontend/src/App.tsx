@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AvatarPicker } from './screens/AvatarPicker';
 import { client, useNet } from './net';
 import { AdminApp } from './screens/Admin';
-import { Lobby, Register, WaitingApproval } from './screens/Entry';
+import { Lobby, Register, SbgBadge, WaitingApproval } from './screens/Entry';
 import { Game } from './screens/Game';
 import { ModApp } from './screens/Mod';
 import { ConnectionBar, ErrorToast } from './ui';
@@ -34,10 +34,13 @@ function PlayerApp() {
 export function App() {
   const path = location.pathname.replace(/\/+$/, '');
   return (
-    <>
+    <div className="app">
       <ConnectionBar />
       {path === '/admin' ? <AdminApp /> : path === '/mod' ? <ModApp /> : <PlayerApp />}
+      <footer className="app-footer">
+        <SbgBadge />
+      </footer>
       <ErrorToast />
-    </>
+    </div>
   );
 }
