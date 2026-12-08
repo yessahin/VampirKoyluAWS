@@ -10,6 +10,34 @@ export function audioReady() {
   return !!ctx && ctx.state === 'running';
 }
 
+/**
+ * iOS ses bağlamını zamanla askıya alır (ekran kilidi, başka uygulama, uzun bekleme; "interrupted").
+ * Askıdaysa ekrana yapılan herhangi bir dokunuşta sessizce yeniden aç, sayfaya dönülünce de dene.
+ */
+function wakeAudio() {
+  if (!ctx || ctx.state === 'running') return;
+  ctx.resume().catch(() => {});
+  const b = ctx.createBuffer(1, 1, 22050);
+  const s = ctx.createBufferSource();
+  s.buffer = b;
+  s.connect(ctx.destination);
+  s.start();
+}
+if (typeof document !== 'undefined') {
+  for (const ev of ['touchend', 'click', 'pointerdown', 'keydown']) document.addEventListener(ev, wakeAudio, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => !document.hidden && wakeAudio());
+}
+
+/** Ses bağlamı askıdaysa açmayı dener, açılınca çalar (iOS'ta "interrupted" sonrası dokunuşsuz da açılabilir) */
+export function playWhenReady(play: () => void) {
+  if (!ctx) return;
+  if (ctx.state === 'running') return play();
+  ctx
+    .resume()
+    .then(() => ctx?.state === 'running' && play())
+    .catch(() => {});
+}
+
 export async function unlockAudio() {
   // iOS: sessiz anahtarı açıkken de çalabilsin (Safari 17+)
   const nav = navigator as Navigator & { audioSession?: { type: string } };

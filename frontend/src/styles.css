@@ -158,3 +158,6 @@ button.drafting { border: 2px dashed var(--accent); background: #2c2540; }
 .ready-me { text-align: center; color: var(--ok); font-weight: 700; }
 .banner.sound-off { width: 100%; text-align: center; background: #5a3a00; border: 1px solid #ffb347; color: #ffe0b0; font-weight: 600; animation: pulse-warn 1.6s ease-in-out infinite; }
 @keyframes pulse-warn { 50% { box-shadow: 0 0 0 4px rgba(255, 179, 71, 0.35); } }
+.topbar-right { gap: 8px; text-align: right; }
+.topbar-right .small-btn { padding: 4px 10px; flex-shrink: 0; }
+.vote-confirm { align-items: center; }

@@ -8,6 +8,7 @@ export type PlayerCmd =
   | { t: 'nightPick'; pid: string; target: string }
   | { t: 'discuss'; pid: string; choice: 'end' | 'extend' | null }
   | { t: 'vote'; pid: string; target: string }
+  | { t: 'unvote'; pid: string }
   /** Bitmiş oyundan sonra yeni oyuna hazırım (oy birliğiyle başlar) */
   | { t: 'ready'; pid: string; ready: boolean };
 
@@ -312,6 +313,8 @@ function endGame(r: Room, w: Winner, ctx: Ctx) {
   r.night = null;
   r.vote = null;
   r.discussion = null;
+  // Oyun ortasında ayrılanlar sonraki oyunda masada sayılmaz
+  r.players = r.players.filter((p) => !p.left);
   setPhase(r, 'ended', null, ctx.now);
 }
 
@@ -374,10 +377,6 @@ function evaluateDiscussion(r: Room) {
   return null;
 }
 
-function allVoted(r: Room) {
-  return alivePlayers(r).every((p) => r.vote!.votes[p.id] !== undefined);
-}
-
 function removeFromGame(r: Room, s: Seat, ctx: Ctx) {
   s.alive = false;
   s.removed = true;
@@ -395,7 +394,6 @@ function removeFromGame(r: Room, s: Seat, ctx: Ctx) {
     delete v.votes[s.id];
     for (const [k, t] of Object.entries(v.votes)) if (t === s.id) delete v.votes[k];
     if (v.candidates) v.candidates = v.candidates.filter((id) => id !== s.id);
-    if (allVoted(r)) resolveVote(r, ctx);
   }
 }
 
@@ -434,7 +432,14 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
         return r;
       }
       if (!seatOf(r, cmd.pid)) return null;
-      if (inGame(r)) fail('Oyun sürerken masadan ayrılamazsın. Moderatöre haber ver.');
+      if (inGame(r)) {
+        // Oyun sürerken ayrılan oyundan çıkar (moderatörün çıkarması gibi); koltuğu sonuç için kalır
+        const s = seatOf(r, cmd.pid)!;
+        s.left = true;
+        if (s.alive) removeFromGame(r, s, ctx);
+        else if (!inGame(r)) r.players = r.players.filter((p) => !p.left);
+        return r;
+      }
       r.players = r.players.filter((p) => p.id !== cmd.pid);
       r.ready = (r.ready ?? []).filter((id) => id !== cmd.pid);
       startIfAllReady(r, ctx);
@@ -579,8 +584,16 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
         if (t!.id === cmd.pid) fail('Kendine oy veremezsin.');
         if (v.candidates && !v.candidates.includes(t!.id)) fail('Bu turda sadece berabere kalanlara oy verilebilir.');
       }
+      // Oylama süre sonuna kadar açık kalır: herkes oy verse de fikir değiştirilebilir
       v.votes[cmd.pid] = cmd.target;
-      if (allVoted(r)) resolveVote(r, ctx);
+      return r;
+    }
+
+    case 'unvote': {
+      if (r.phase !== 'vote' || !r.vote) fail('Şu an oylama yok.');
+      mustAlive(r, cmd.pid);
+      if (r.vote!.votes[cmd.pid] === undefined) return null;
+      delete r.vote!.votes[cmd.pid];
       return r;
     }
   }

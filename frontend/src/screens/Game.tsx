@@ -14,6 +14,7 @@ import { client } from '../net';
 import { playSound, unlockAudio } from '../sound';
 import {
   Avatar,
+  Confirm,
   Countdown,
   HoldReveal,
   PHASE_LABEL,
@@ -40,9 +41,24 @@ export function Game({ room, my }: { room: RoomView; my: MyView }) {
           <Avatar id={me?.avatar ?? null} size={28} />
           <b>{me?.name}</b>
         </span>
-        <span className="muted">
-          {room.name} · {PHASE_LABEL[room.phase]}
-          {room.day > 0 && inGame ? ` · ${room.day}. gün` : ''}
+        <span className="row topbar-right">
+          <span className="muted">
+            {room.name} · {PHASE_LABEL[room.phase]}
+            {room.day > 0 && inGame ? ` · ${room.day}. gün` : ''}
+          </span>
+          {my.seated && (
+            <Confirm
+              className="small-btn danger"
+              text={
+                inGame
+                  ? 'Oyun sürüyor. Ayrılırsan bu oyundan çıkarılırsın ve geri dönemezsin. Emin misin?'
+                  : 'Masadan ayrılmak istiyor musun?'
+              }
+              onYes={() => act(room, { t: 'leave' })}
+            >
+              Ayrıl
+            </Confirm>
+          )}
         </span>
       </header>
       {inGame && my.alive && <SoundOffBanner room={room} />}
@@ -207,9 +223,6 @@ function RoomLobby({ room, my }: { room: RoomView; my: MyView }) {
           ))}
         </div>
       </div>
-      <button className="action-btn" onClick={() => act(room, { t: 'leave' })}>
-        Masadan ayrıl
-      </button>
     </>
   );
 }
@@ -475,14 +488,9 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
   const alive = room.players.filter((p) => p.alive);
   const max = Math.max(0, ...Object.values(v.tally));
   const leaders = cands.filter((p) => max > 0 && (v.tally[p.id] ?? 0) === max);
-  // Karta dokunmak sadece seçer; oy "Oyumu ver" ile gönderilir
-  const [draft, setDraft] = useState<string | null>(null);
-  const pending = draft !== null && draft !== my.myVote ? draft : null;
-  const pick = (target: string) => setDraft(target === my.myVote ? null : target);
-  const confirm = () => {
-    if (!pending) return;
-    act(room, { t: 'vote', target: pending });
-    setDraft(null);
+  // Dokununca oy verilir; süre bitene kadar başkasına dokunarak değiştirilir, "Oyumu geri al" ile geri alınır
+  const pick = (target: string) => {
+    if (target !== my.myVote) act(room, { t: 'vote', target });
   };
   const nameOf = (id: string) => (id === 'skip' ? 'Pas' : (room.players.find((p) => p.id === id)?.name ?? '?'));
   return (
@@ -496,7 +504,7 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
         {my.alive
           ? my.myVote
             ? `Oyun: ${nameOf(my.myVote)} — süre bitene kadar değiştirebilirsin.`
-            : 'Birini seç, sonra "Oyumu ver"e bas.'
+            : 'Oy vermek için birine dokun.'
           : 'Ölüler oy veremez.'}
       </p>
       <div className="vote-leader">
@@ -512,7 +520,6 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
             key={p.id}
             p={p}
             selected={my.myVote === p.id}
-            drafting={pending === p.id}
             voted={voted.has(p.id)}
             votes={v.tally[p.id] ?? 0}
             max={max}
@@ -524,7 +531,7 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
       </div>
       {my.alive && (
         <button
-          className={`skip ${my.myVote === 'skip' ? 'selected' : ''} ${pending === 'skip' ? 'drafting' : ''}`}
+          className={`skip ${my.myVote === 'skip' ? 'selected' : ''}`}
           onClick={() => pick('skip')}
         >
           Pas geç{v.skipCount > 0 ? ` (${v.skipCount})` : ''}
@@ -538,14 +545,13 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
           .map((p) => p.name)
           .join(', ') || '—'}
       </div>
-      {my.alive && pending && (
+      {my.alive && my.myVote && (
         <div className="vote-confirm">
-          <button className="primary grow" onClick={confirm}>
-            {pending === 'skip' ? 'Pas geç' : `Oyumu ver: ${nameOf(pending)}`}
-            {my.myVote ? ' (değiştir)' : ''}
-          </button>
-          <button className="small-btn" onClick={() => setDraft(null)}>
-            Vazgeç
+          <span className="grow">
+            Oyun: <b>{nameOf(my.myVote)}</b>
+          </span>
+          <button className="small-btn danger" onClick={() => act(room, { t: 'unvote' })}>
+            Oyumu geri al
           </button>
         </div>
       )}
@@ -556,7 +562,6 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
 function VoteCard(props: {
   p: PublicSeat;
   selected: boolean;
-  drafting: boolean;
   voted: boolean;
   votes: number;
   max: number;
@@ -567,7 +572,7 @@ function VoteCard(props: {
   const { p } = props;
   return (
     <button
-      className={`vote-card ${props.selected ? 'selected' : ''} ${props.drafting ? 'drafting' : ''} ${props.leading ? 'leading' : ''}`}
+      className={`vote-card ${props.selected ? 'selected' : ''} ${props.leading ? 'leading' : ''}`}
       disabled={props.disabled}
       onClick={props.onClick}
     >

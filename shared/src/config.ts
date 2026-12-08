@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS: Settings = {
   jester: false,
   nightStepSec: 15,
   discussionSec: 180,
-  voteSec: 15,
+  voteSec: 20,
   revealOnDeath: true,
   tieRule: 'none',
   doctorSelfProtect: false,
@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export const TIMING = {
   /** Oyun başında herkesin rolüne (basılı tutarak) bakma süresi */
   roleRevealSec: 10,
-  introPerPlayerSec: 6,
+  introPerPlayerSec: 4.5,
   nightPrepSec: 8,
   morningSec: 12,
   voteResultSec: 12,

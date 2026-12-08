@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AVATARS, type AvatarKind, type Phase, type PublicSeat, type RoomView, type SoundId } from '@vk/shared';
 import { client, useNet } from './net';
 import { CharacterArt } from './avatarArt';
-import { audioReady, playRooster, playSound } from './sound';
+import { audioReady, playRooster, playSound, playWhenReady } from './sound';
 
 export const PHASE_LABEL: Record<Phase, string> = {
   lobby: 'Bekleme',
@@ -149,10 +149,7 @@ export function useNightSounds(room: RoomView | null, enabled: boolean) {
         setTimeout(() => {
           if (played.has(e.key)) return;
           played.add(e.key);
-          if (audioReady()) {
-            if (e.rooster) playRooster();
-            else playSound(sound, e.times);
-          }
+          playWhenReady(() => (e.rooster ? playRooster() : playSound(sound, e.times)));
           // Android: ses kısıksa ya da sessizdeyse titreşim de uyarsın (iPhone tarayıcıları desteklemez)
           navigator.vibrate?.(Array.from({ length: e.times }, () => [300, 150]).flat());
         }, Math.max(0, delay)),

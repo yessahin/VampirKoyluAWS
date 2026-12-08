@@ -40,6 +40,8 @@ export interface Seat {
   alive: boolean;
   /** Moderatör tarafından oyundan çıkarıldı (telefon kapandı vb.) */
   removed: boolean;
+  /** Oyun sürerken masadan kendisi ayrıldı: oyun bitince koltuğu kalkar */
+  left?: boolean;
   role: Role | null;
   /** Rolü herkese açıklandı mı */
   revealed: boolean;
