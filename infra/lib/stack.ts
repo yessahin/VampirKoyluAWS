@@ -140,7 +140,8 @@ export class VampirKoyluStack extends Stack {
       sources: [s3deploy.Source.asset(path.join(repoRoot, 'frontend/dist/assets'))],
       cacheControl: [s3deploy.CacheControl.fromString('public, max-age=31536000, immutable')],
       prune: false,
-      memoryLimit: 512,
+      // Farklı bellek = ayrı yükleme fonksiyonu; ortak fonksiyonda sıralama bağımlılığı döngü yaratıyor
+      memoryLimit: 1024,
     });
     // Yeni index.html, işaret ettiği JS/CSS dosyaları yüklendikten sonra yayınlansın
     siteDeploy.node.addDependency(assetsDeploy);
