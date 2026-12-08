@@ -173,7 +173,7 @@ function ManageRoom({ roomId, onBack }: { roomId: string; onBack: () => void }) 
                 room.night.stepIndex >= 0 &&
                 ` · ${STEP_INFO[room.night.order[room.night.stepIndex]].name} ${room.night.awake ? 'uyanık' : 'uyudu'}`}
             </span>
-            <Countdown endsAt={room.phaseEndsAt} />
+            <Countdown endsAt={room.phaseEndsAt} startedAt={room.phaseStartedAt} />
           </div>
           {room.discussion && (
             <small>

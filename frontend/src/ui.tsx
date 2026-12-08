@@ -61,12 +61,16 @@ export function useNow(intervalMs = 250) {
   return now;
 }
 
-export function Countdown({ endsAt, big = false }: { endsAt: number | null; big?: boolean }) {
+/** Geri sayım. Sürenin son %25'inde kırmızı yanıp söner (startedAt verilirse). */
+export function Countdown({ endsAt, startedAt, big = false }: { endsAt: number | null; startedAt?: number; big?: boolean }) {
   const now = useNow();
   if (!endsAt) return null;
-  const s = Math.max(0, Math.ceil((endsAt - now) / 1000));
+  const left = Math.max(0, endsAt - now);
+  const s = Math.ceil(left / 1000);
   const txt = s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s} sn`;
-  return <span className={big ? 'countdown big' : 'countdown'}>{txt}</span>;
+  const total = startedAt ? endsAt - startedAt : 0;
+  const low = total > 0 && left <= total * 0.25;
+  return <span className={`countdown${big ? ' big' : ''}${low ? ' low' : ''}`}>{txt}</span>;
 }
 
 /** Basılı tutunca içerik görünür, bırakınca gizlenir */

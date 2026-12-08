@@ -241,7 +241,7 @@ function RolesReveal({ room, my }: { room: RoomView; my: MyView }) {
   return (
     <div className="center grow roles-reveal">
       <p className="muted">Roller dağıtıldı — kimse kimsenin rolünü bilmiyor</p>
-      <Countdown endsAt={room.phaseEndsAt} big />
+      <Countdown endsAt={room.phaseEndsAt} startedAt={room.phaseStartedAt} big />
       {my.role ? <RoleCard my={my} room={room} /> : <p className="muted">Bu oyunda rolün yok, izliyorsun.</p>}
       <p className="small muted">Ekranı kimseye gösterme. Süre bitince tanışma turu başlayacak.</p>
     </div>
@@ -311,7 +311,7 @@ function NightAction({ room, my }: { room: RoomView; my: MyView }) {
     <>
       <div className="row-between">
         <h2>{STEP_INFO[kind].verb}</h2>
-        <Countdown endsAt={room.phaseEndsAt} />
+        <Countdown endsAt={room.phaseEndsAt} startedAt={room.phaseStartedAt} />
       </div>
       {kind === 'vampire' && my.teammates.length > 0 && (
         <p className="small muted">Takımın: {my.teammates.map((id) => seatName(room, id)).join(', ')} — başını kaldırıp anlaşın.</p>
@@ -397,7 +397,7 @@ function Morning({ room, my }: { room: RoomView; my: MyView }) {
       {my.vampiresIdle && (
         <p className="warn small center-text">🩸 Takımın dün gece kimseyi seçmedi (sadece vampirler görür).</p>
       )}
-      <Countdown endsAt={room.phaseEndsAt} />
+      <Countdown endsAt={room.phaseEndsAt} startedAt={room.phaseStartedAt} />
     </div>
   );
 }
@@ -409,7 +409,7 @@ function Discussion({ room, my }: { room: RoomView; my: MyView }) {
     <>
       <div className="center">
         <h2>Tartışma</h2>
-        <Countdown endsAt={room.phaseEndsAt} big />
+        <Countdown endsAt={room.phaseEndsAt} startedAt={room.phaseStartedAt} big />
         <p className="muted small">Kim vampir? Konuşun!</p>
       </div>
       {my.alive && (
@@ -480,7 +480,7 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
     <>
       <div className="row-between">
         <h2>{v.round > 1 ? 'Tekrar oylama' : 'Kim asılsın?'}</h2>
-        <Countdown endsAt={room.phaseEndsAt} />
+        <Countdown endsAt={room.phaseEndsAt} startedAt={room.phaseStartedAt} />
       </div>
       <p className="muted small">
         {voted.size}/{alive.length} oy verildi ·{' '}
@@ -651,7 +651,7 @@ function VoteResult({ room }: { room: RoomView }) {
         ) : (
           <h3>{r.tie ? 'Beraberlik — kimse asılmadı.' : 'Kimse asılmadı.'}</h3>
         )}
-        <Countdown endsAt={room.phaseEndsAt} />
+        <Countdown endsAt={room.phaseEndsAt} startedAt={room.phaseStartedAt} />
       </div>
     </>
   );
