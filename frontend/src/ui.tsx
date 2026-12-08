@@ -153,8 +153,6 @@ export function useNightSounds(room: RoomView | null, enabled: boolean) {
           if (played.has(e.key)) return;
           played.add(e.key);
           playWhenReady(() => (e.cue === 'rooster' ? playRooster() : playCue(e.cue)));
-          // Android: ses kısıksa ya da sessizdeyse titreşim de uyarsın (iPhone tarayıcıları desteklemez)
-          if (e.cue !== 'sleep') navigator.vibrate?.([300, 150, 300]);
         }, Math.max(0, delay)),
       );
     }

@@ -120,16 +120,30 @@ export class VampirKoyluStack extends Stack {
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
     });
 
-    new s3deploy.BucketDeployment(this, 'DeploySite', {
+    // Telefonlar eski sürümü önbellekte tutmasın: tarayıcı her açılışta sunucuya sorar (değişmediyse 304, hızlı).
+    // Sadece adı içeriğinden türeyen assets/* dosyaları uzun süre önbellekte kalır.
+    const siteDeploy = new s3deploy.BucketDeployment(this, 'DeploySite', {
       destinationBucket: siteBucket,
       sources: [
-        s3deploy.Source.asset(path.join(repoRoot, 'frontend/dist')),
+        s3deploy.Source.asset(path.join(repoRoot, 'frontend/dist'), { exclude: ['assets/*'] }),
         s3deploy.Source.jsonData('config.json', { wsUrl: stage.url }),
       ],
+      cacheControl: [s3deploy.CacheControl.noCache()],
+      prune: false,
       distribution,
       distributionPaths: ['/*'],
       memoryLimit: 512,
     });
+    const assetsDeploy = new s3deploy.BucketDeployment(this, 'DeployAssets', {
+      destinationBucket: siteBucket,
+      destinationKeyPrefix: 'assets/',
+      sources: [s3deploy.Source.asset(path.join(repoRoot, 'frontend/dist/assets'))],
+      cacheControl: [s3deploy.CacheControl.fromString('public, max-age=31536000, immutable')],
+      prune: false,
+      memoryLimit: 512,
+    });
+    // Yeni index.html, işaret ettiği JS/CSS dosyaları yüklendikten sonra yayınlansın
+    siteDeploy.node.addDependency(assetsDeploy);
 
     new CfnOutput(this, 'SiteUrl', { value: `https://${distribution.distributionDomainName}` });
     new CfnOutput(this, 'WsUrl', { value: stage.url });

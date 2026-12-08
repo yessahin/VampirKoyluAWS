@@ -27,7 +27,7 @@ export const TIMING = {
   nightPrepSec: 4,
   nightGapSec: 4,
   morningSec: 7,
-  voteResultSec: 12,
+  voteResultSec: 7,
   /** İstemci saat farkı toleransı: tick bu kadar erken gelse de kabul edilir */
   tickToleranceMs: 400,
 };

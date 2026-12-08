@@ -241,7 +241,7 @@ function ManageRoom({ roomId, onBack }: { roomId: string; onBack: () => void }) 
           {pre && !amSeated && !amPending && <button onClick={() => (me?.avatar ? join() : setPicking(true))}>Ben de oynuyorum</button>}
           {amPending && <small className="muted">Kendi isteğini onayla ↑</small>}
         </div>
-        {room.players.map((p) => (
+        {[...room.players.filter((p) => p.alive), ...room.players.filter((p) => !p.alive)].map((p) => (
           <div key={p.id} className="row-between">
             <span className="row">
               <Avatar id={p.avatar} size={30} dim={!p.alive} />

@@ -451,11 +451,16 @@ function Discussion({ room, my }: { room: RoomView; my: MyView }) {
   );
 }
 
+/** Yaşayanlar üstte, ölüler en altta (kendi aralarında masadaki sırayla) */
+function aliveFirst<T extends { alive: boolean }>(players: T[]): T[] {
+  return [...players.filter((p) => p.alive), ...players.filter((p) => !p.alive)];
+}
+
 function AliveList({ room }: { room: RoomView }) {
   return (
     <div className="card">
       <div className="chips">
-        {room.players.map((p) => (
+        {aliveFirst(room.players).map((p) => (
           <PlayerChip key={p.id} p={p} size={30} extra={p.role && !p.alive ? <small>({ROLE_INFO[p.role].name})</small> : null} />
         ))}
       </div>
