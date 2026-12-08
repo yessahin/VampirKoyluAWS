@@ -89,7 +89,7 @@ export interface MyView {
   vampirePicks: Record<string, string> | null;
   /** Doktor: bu gece seçilemeyecek kişi */
   doctorBlocked: string | null;
-  seerLog: { day: number; target: string; isVampire: boolean }[];
+  seerLog: { day: number; target: string; isVampire: boolean; role: Role | null }[];
   discussChoice: 'end' | 'extend' | null;
   myVote: string | null;
   /** Vampirse: dün gece takım kimseyi seçmedi */
@@ -259,7 +259,7 @@ export function myView(r: Room, pid: string): MyView {
     myNightPick,
     vampirePicks,
     doctorBlocked: role === 'doctor' ? r.lastProtected : null,
-    seerLog: role === 'seer' ? r.seerLog.filter((e) => e.seerId === pid).map(({ day, target, isVampire: v }) => ({ day, target, isVampire: v })) : [],
+    seerLog: role === 'seer' ? r.seerLog.filter((e) => e.seerId === pid).map(({ day, target, isVampire: v, role: tr }) => ({ day, target, isVampire: v, role: tr ?? null })) : [],
     discussChoice: r.discussion?.end.includes(pid) ? 'end' : r.discussion?.extend.includes(pid) ? 'extend' : null,
     myVote: r.vote?.votes[pid] ?? null,
     vampiresIdle: isVampire && r.phase === 'morning' && !!r.morning?.vampiresIdle,

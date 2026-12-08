@@ -127,7 +127,7 @@ const played = new Set<string>();
 
 /**
  * Gece sinyallerini sunucunun planladığı zamanlarda çalar.
- * Herkesin telefonunda aynı anda aynı ses çalar: "uyu", sıradaki rolün sesi, tekrar "uyu"...
+ * Herkesin telefonunda aynı anda aynı ses çalar: "uyu", sonra sırayla rollerin sesleri, sabah horoz.
  * Sabah sinyali: horoz ötüşü.
  */
 export function useNightSounds(room: RoomView | null, enabled: boolean) {
@@ -135,12 +135,10 @@ export function useNightSounds(room: RoomView | null, enabled: boolean) {
     if (!enabled || !room?.night || room.phase !== 'night') return;
     const n = room.night;
     const base = `${room.id}-${room.gameNo}-${room.day}`;
-    // uyu → rolün sesi → uyu → ... → horoz
+    // Gece başında bir kez "uyu", sonra sırayla rollerin sesi, en son horoz.
+    // Adım aralarında "uyu" çalmaz: sıradaki rolün sesi öncekine "uyu" demektir (sesler üst üste binmesin)
     const events: { key: string; at: number; cue: Cue | 'rooster' }[] = [{ key: `${base}-z`, at: n.startedAt, cue: 'sleep' }];
-    n.order.forEach((kind, i) => {
-      events.push({ key: `${base}-w${i}`, at: n.stepStarts[i], cue: kind });
-      events.push({ key: `${base}-z${i}`, at: n.stepEnds[i], cue: 'sleep' });
-    });
+    n.order.forEach((kind, i) => events.push({ key: `${base}-w${i}`, at: n.stepStarts[i], cue: kind }));
     events.push({ key: `${base}-m`, at: n.endsAt, cue: 'rooster' });
     const timers: ReturnType<typeof setTimeout>[] = [];
     for (const e of events) {

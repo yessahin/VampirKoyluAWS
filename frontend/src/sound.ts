@@ -166,7 +166,7 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
   },
   // Doktor: hastane monitörü "bip bip bip"
   doctor: (c, t) => {
-    for (let i = 0; i < 3; i++) tone(c, t + i * 0.45, { freq: 1050, type: 'sine', dur: 0.18, gain: 0.35, attack: 0.005 });
+    for (let i = 0; i < 3; i++) beep(c, t + i * 0.45);
   },
   // Gözcü: büyülü, yükselen kristal arpej
   seer: (c, t) => {
@@ -177,9 +177,21 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
   },
 };
 
+/** Hastane monitörü "bip"i: telefon hoparlöründe net duyulur */
+function beep(c: AudioContext, t: number) {
+  tone(c, t, { freq: 1050, type: 'sine', dur: 0.16, gain: 0.35, attack: 0.005 });
+}
+
 export function playCue(cue: Cue, delaySec = 0) {
   if (!ctx) return;
-  if (playSample(cue, delaySec)) return;
+  if (playSample(cue, delaySec)) {
+    // Kalp atışı bas ağırlıklı, telefon hoparlöründe az duyuluyor: her vuruşa monitör bip'i ekle
+    if (cue === 'doctor') {
+      const t = ctx.currentTime + 0.02 + delaySec;
+      for (const b of sampleBuf.get('doctor')?.beats ?? []) beep(ctx, t + b);
+    }
+    return;
+  }
   loadSample(cue);
   CUES[cue](ctx, ctx.currentTime + 0.02 + delaySec);
 }
@@ -215,7 +227,7 @@ function crowSyllable(c: AudioContext, t: number, from: number, peak: number, to
 type Sample = Cue | 'rooster';
 const SAMPLES: Sample[] = ['sleep', 'vampire', 'doctor', 'seer', 'rooster'];
 const sampleBytes = new Map<Sample, Promise<ArrayBuffer | null>>();
-const sampleBuf = new Map<Sample, { c: AudioContext; buf: AudioBuffer; gain: number }>();
+const sampleBuf = new Map<Sample, { c: AudioContext; buf: AudioBuffer; gain: number; beats: number[] }>();
 /** Kayıtlar en fazla bu kadar çalar (sonu yumuşakça kısılır) */
 const SAMPLE_MAX_SEC = 6;
 
@@ -233,7 +245,7 @@ function loadSample(name: Sample): Promise<void> {
     .get(name)!
     .then((b) => (b ? c.decodeAudioData(b.slice(0)) : null))
     .then((buf) => {
-      if (buf && ctx === c) sampleBuf.set(name, { c, buf, gain: normalGain(buf) });
+      if (buf && ctx === c) sampleBuf.set(name, { c, buf, gain: normalGain(buf), beats: name === 'doctor' ? findBeats(buf) : [] });
     })
     .catch(() => {});
 }
@@ -246,6 +258,34 @@ function normalGain(buf: AudioBuffer) {
     for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
   }
   return peak > 0.01 ? Math.min(4, 0.9 / peak) : 1;
+}
+
+/**
+ * Kayıttaki vuruşların başlangıç zamanları (sn): kalp atışının her "güm"ü.
+ * 10 ms'lik pencerelerde ses, tepenin %50'sini geçtiği ve son vuruştan 0.6 sn geçtiği anlar ("güm-güm"ün ikinci vuruşu sayılmaz).
+ */
+function findBeats(buf: AudioBuffer): number[] {
+  const d = buf.getChannelData(0);
+  const win = Math.floor(buf.sampleRate / 100);
+  const env: number[] = [];
+  for (let i = 0; i < d.length; i += win) {
+    let m = 0;
+    for (let j = i; j < Math.min(i + win, d.length); j++) m = Math.max(m, Math.abs(d[j]));
+    env.push(m);
+  }
+  const peak = Math.max(...env);
+  const beats: number[] = [];
+  let lastAt = -1;
+  let below = true;
+  env.forEach((v, k) => {
+    const at = k / 100;
+    if (v >= peak * 0.5 && below && (lastAt < 0 || at - lastAt >= 0.6)) {
+      beats.push(at);
+      lastAt = at;
+      below = false;
+    } else if (v < peak * 0.25) below = true;
+  });
+  return beats.filter((b) => b < SAMPLE_MAX_SEC);
 }
 
 /**

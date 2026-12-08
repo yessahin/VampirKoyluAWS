@@ -576,7 +576,7 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
         if (n.seerTarget) fail('Bu gece zaten birini sorguladın.');
         if (t!.id === me.id) fail('Kendini sorgulayamazsın.');
         n.seerTarget = t!.id;
-        r.seerLog.push({ seerId: me.id, day: r.day, target: t!.id, isVampire: t!.role === 'vampire' });
+        r.seerLog.push({ seerId: me.id, day: r.day, target: t!.id, isVampire: t!.role === 'vampire', role: t!.role ?? undefined });
       }
       return r;
     }

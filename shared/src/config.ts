@@ -58,7 +58,7 @@ export const ROLE_INFO: Record<Role, { name: string; team: 'village' | 'vampires
   seer: {
     name: 'Gözcü',
     team: 'village',
-    desc: 'Her gece bir kişinin vampir olup olmadığını öğren. Bilgini dikkatli kullan.',
+    desc: 'Her gece bir kişinin rolünü öğren. Bilgini dikkatli kullan.',
   },
   jester: {
     name: 'Soytarı',

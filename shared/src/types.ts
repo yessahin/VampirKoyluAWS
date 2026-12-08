@@ -79,6 +79,8 @@ export interface SeerEntry {
   day: number;
   target: string;
   isVampire: boolean;
+  /** Sorgulananın rolü (gözcü tam rolü öğrenir) */
+  role?: Role;
 }
 
 export interface DiscussionState {

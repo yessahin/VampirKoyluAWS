@@ -179,3 +179,8 @@ button.drafting { border: 2px dashed var(--accent); background: #2c2540; }
 /* Sürenin son %25'i: kırmızı, yanıp sönen sayaç */
 .countdown.low { color: var(--danger); animation: countdown-blink 1s steps(2, start) infinite; }
 @keyframes countdown-blink { to { opacity: 0.35; } }
+/* Gözcünün sonucu: basılı tutmadan, büyük */
+.seer-result { text-align: center; margin: 8px 0; }
+.seer-result .role-name { font-size: 1.8rem; font-weight: 800; color: var(--ok); }
+.seer-result.is-vampire { border-color: var(--danger); }
+.seer-result.is-vampire .role-name { color: var(--danger); }

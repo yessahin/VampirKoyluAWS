@@ -4,10 +4,10 @@ import { type Cue, previewSound, unlockAudio } from './sound';
 
 /** Gecenin sesleri: sırasıyla ne çalar, ne yapılır. Her satırda dinleme düğmesi (sesi de açar). */
 const ROWS: { cue: Cue | 'rooster'; icon: string; name: string; what: string }[] = [
-  { cue: 'sleep', icon: '😴', name: 'Uyu sesi', what: 'Herkes telefonu ters çevirir, gözlerini kapatır.' },
+  { cue: 'sleep', icon: '😴', name: 'Uyu sesi', what: 'Gece başladı: herkes telefonu ters çevirir, gözlerini kapatır.' },
   { cue: 'vampire', icon: '🧛', name: 'Vampir sesi', what: 'Vampirler uyanır, birlikte kurbanı seçer.' },
   { cue: 'doctor', icon: '🩺', name: 'Doktor sesi', what: 'Doktor uyanır, korunacak kişiyi seçer.' },
-  { cue: 'seer', icon: '🔮', name: 'Gözcü sesi', what: 'Gözcü uyanır, birinin vampir olup olmadığına bakar.' },
+  { cue: 'seer', icon: '🔮', name: 'Gözcü sesi', what: 'Gözcü uyanır, birinin rolünü öğrenir.' },
   { cue: 'rooster', icon: '🐓', name: 'Horoz', what: 'Sabah oldu: herkes uyanır.' },
 ];
 
@@ -43,11 +43,11 @@ export function NightFlow() {
   const gap = TIMING.nightGapSec;
   return (
     <ol className="night-flow small">
-      <li>😴 Uyu sesi — herkes uyur</li>
-      <li>{gap} sn sonra 🧛 vampir sesi — vampirler 10 sn içinde seçer</li>
-      <li>😴 Uyu sesi, {gap} sn sonra 🩺 doktor sesi — doktor {SOLO_STEP_SEC} sn içinde seçer</li>
-      <li>😴 Uyu sesi, {gap} sn sonra 🔮 gözcü sesi — gözcü {SOLO_STEP_SEC} sn içinde seçer</li>
-      <li>😴 Uyu sesi, {gap} sn sonra 🐓 horoz — sabah, herkes uyanır</li>
+      <li>😴 Uyu sesi — gece başlar, herkes uyur</li>
+      <li>{gap} sn sonra 🧛 vampir sesi — vampirler 10 sn içinde seçer, sonra uyur</li>
+      <li>{gap} sn sonra 🩺 doktor sesi — doktor {SOLO_STEP_SEC} sn içinde seçer, sonra uyur</li>
+      <li>{gap} sn sonra 🔮 gözcü sesi — gözcü {SOLO_STEP_SEC} sn içinde seçer, sonra uyur</li>
+      <li>{gap} sn sonra 🐓 horoz — sabah, herkes uyanır</li>
     </ol>
   );
 }
@@ -72,7 +72,7 @@ export function NightHelp() {
             <h2>🌙 Gece nasıl işler?</h2>
             <p className="small">
               Gece herkes gözü kapalıdır. Kimin uyanacağını <b>telefondan çalan ses</b> söyler: her rolün kendi sesi var.
-              Sesini duyunca gözünü aç, telefondan seçimini yap, <b>uyu sesini</b> duyunca tekrar gözünü kapat.
+              Sesini duyunca gözünü aç, telefondan seçimini yap, ekranında <b>"Herkes uyuyor"</b> yazınca tekrar gözünü kapat.
             </p>
             <NightFlow />
             <p className="small muted">

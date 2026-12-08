@@ -113,7 +113,7 @@ function RoleCard({ my, room }: { my: MyView; room: RoomView }) {
         <div className="small">
           {my.seerLog.map((e) => (
             <div key={e.day}>
-              {e.day}. gece: {seatName(room, e.target)} → {e.isVampire ? '🩸 VAMPİR' : 'vampir değil'}
+              {e.day}. gece: {seatName(room, e.target)} → {seerRoleText(e)}
             </div>
           ))}
         </div>
@@ -269,6 +269,12 @@ function Intro({ room }: { room: RoomView }) {
 
 // ------------------------------------------------------------ gece
 
+/** Gözcünün öğrendiği: sorgulananın rolü */
+function seerRoleText(e: { isVampire: boolean; role: Role | null }) {
+  if (e.isVampire) return '🩸 VAMPİR';
+  return e.role ? ROLE_INFO[e.role].name : 'Vampir değil';
+}
+
 const CUE_ICON = { vampire: '🧛', doctor: '🩺', seer: '🔮' } as const;
 
 function Night({ room, my }: { room: RoomView; my: MyView }) {
@@ -317,10 +323,10 @@ function NightAction({ room, my }: { room: RoomView; my: MyView }) {
         <p className="small muted">Takımın: {my.teammates.map((id) => seatName(room, id)).join(', ')} — başını kaldırıp anlaşın.</p>
       )}
       {kind === 'seer' && lastSeer && (
-        <HoldReveal label="Sonucu görmek için basılı tut">
-          <div className="role-name">{seatName(room, lastSeer.target)}</div>
-          <div>{lastSeer.isVampire ? '🩸 VAMPİR' : 'Vampir değil'}</div>
-        </HoldReveal>
+        <div className={`card seer-result ${lastSeer.isVampire ? 'is-vampire' : ''}`}>
+          <div>{seatName(room, lastSeer.target)}</div>
+          <div className="role-name">{seerRoleText(lastSeer)}</div>
+        </div>
       )}
       <div className="target-grid">
         {targets.map((p) => {
