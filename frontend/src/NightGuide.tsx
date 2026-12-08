@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { TIMING, SOLO_STEP_SEC } from '@vk/shared';
-import { type Cue, playCue, previewRooster, unlockAudio } from './sound';
+import { type Cue, previewSound, unlockAudio } from './sound';
 
 /** Gecenin sesleri: sırasıyla ne çalar, ne yapılır. Her satırda dinleme düğmesi (sesi de açar). */
 const ROWS: { cue: Cue | 'rooster'; icon: string; name: string; what: string }[] = [
@@ -16,8 +16,7 @@ export function NightSoundList() {
   const play = async (cue: Cue | 'rooster') => {
     await unlockAudio();
     setPlaying(cue);
-    if (cue === 'rooster') await previewRooster();
-    else playCue(cue);
+    await previewSound(cue);
     setTimeout(() => setPlaying((p) => (p === cue ? null : p)), 1500);
   };
   return (

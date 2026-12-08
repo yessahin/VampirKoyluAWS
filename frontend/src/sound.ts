@@ -35,7 +35,7 @@ function rebuild() {
   old?.close().catch(() => {});
   ctx.resume().catch(() => {});
   silentBlip(ctx);
-  loadRooster();
+  loadSamples();
 }
 
 /** Herhangi bir dokunuşta: bağlam askıda/bayatsa yeniden aç ya da yeniden kur */
@@ -45,7 +45,7 @@ function wakeAudio() {
   if (ctx.state === 'running') return;
   ctx.resume().catch(() => {});
   silentBlip(ctx);
-  loadRooster();
+  loadSamples();
 }
 if (typeof document !== 'undefined') {
   for (const ev of ['touchend', 'click', 'pointerdown', 'keydown']) document.addEventListener(ev, wakeAudio, { capture: true, passive: true });
@@ -83,7 +83,7 @@ export async function unlockAudio() {
   const c = ctx!;
   if (c.state !== 'running') await c.resume().catch(() => {});
   silentBlip(c);
-  loadRooster();
+  loadSamples();
 }
 
 function tone(
@@ -179,6 +179,8 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
 
 export function playCue(cue: Cue, delaySec = 0) {
   if (!ctx) return;
+  if (playSample(cue, delaySec)) return;
+  loadSample(cue);
   CUES[cue](ctx, ctx.currentTime + 0.02 + delaySec);
 }
 
@@ -210,56 +212,74 @@ function crowSyllable(c: AudioContext, t: number, from: number, peak: number, to
   lfo.stop(t + dur + 0.05);
 }
 
-/** Sabah sinyali: horoz ötüşü ("kuk-ku-ri-kuuu") */
-/**
- * Sabah: gerçek horoz kaydı (public/sounds/rooster.mp3, kullanıcının seçtiği kayıt).
- * Dosya baytları bir kez indirilir; her AudioContext için ayrı çözülür (iOS bağlamı yeniden kurulabilir).
- */
-let roosterBytes: Promise<ArrayBuffer | null> | null = null;
-let roosterBuf: { c: AudioContext; buf: AudioBuffer } | null = null;
-const ROOSTER_MAX_SEC = 6;
+type Sample = Cue | 'rooster';
+const SAMPLES: Sample[] = ['sleep', 'vampire', 'doctor', 'seer', 'rooster'];
+const sampleBytes = new Map<Sample, Promise<ArrayBuffer | null>>();
+const sampleBuf = new Map<Sample, { c: AudioContext; buf: AudioBuffer }>();
+/** Kayıtlar en fazla bu kadar çalar (sonu yumuşakça kısılır) */
+const SAMPLE_MAX_SEC = 6;
 
-function loadRooster(): Promise<void> {
-  roosterBytes ??= fetch('/sounds/rooster.mp3')
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .catch(() => null);
+function loadSample(name: Sample): Promise<void> {
+  if (!sampleBytes.has(name))
+    sampleBytes.set(
+      name,
+      fetch(`/sounds/${name}.mp3`)
+        .then((r) => (r.ok && (r.headers.get('content-type') ?? '').startsWith('audio') ? r.arrayBuffer() : null))
+        .catch(() => null),
+    );
   const c = ctx;
-  if (!c || roosterBuf?.c === c) return Promise.resolve();
-  return roosterBytes
+  if (!c || sampleBuf.get(name)?.c === c) return Promise.resolve();
+  return sampleBytes
+    .get(name)!
     .then((b) => (b ? c.decodeAudioData(b.slice(0)) : null))
     .then((buf) => {
-      if (buf && ctx === c) roosterBuf = { c, buf };
+      if (buf && ctx === c) sampleBuf.set(name, { c, buf });
     })
     .catch(() => {});
 }
 
-/** Dinleme düğmeleri için: kayıt yüklenince horozu çal */
-export async function previewRooster() {
-  await loadRooster();
-  playRooster();
+/**
+ * Ses dosyaları: public/sounds/{sleep,vampire,doctor,seer,rooster}.mp3.
+ * Dosya yoksa ya da çözülemezse sentez ses çalar. Her AudioContext için ayrı çözülür (iOS bağlamı yeniden kurulabilir).
+ */
+function loadSamples() {
+  return Promise.all(SAMPLES.map(loadSample)).then(() => {});
+}
+
+/** Kayıt hazırsa çalar ve true döner */
+function playSample(name: Sample, delaySec = 0): boolean {
+  const s = sampleBuf.get(name);
+  if (!ctx || s?.c !== ctx) return false;
+  const c = ctx;
+  const src = c.createBufferSource();
+  src.buffer = s.buf;
+  const g = c.createGain();
+  const t = c.currentTime + 0.02 + delaySec;
+  const end = t + Math.min(s.buf.duration, SAMPLE_MAX_SEC);
+  g.gain.setValueAtTime(1, t);
+  g.gain.setValueAtTime(1, Math.max(t, end - 0.4));
+  g.gain.linearRampToValueAtTime(0.0001, end);
+  src.connect(g).connect(c.destination);
+  src.start(t);
+  src.stop(end + 0.05);
+  return true;
+}
+
+/** Dinleme düğmeleri için: kayıt yüklenince çal */
+export async function previewSound(name: Sample) {
+  await loadSample(name);
+  if (name === 'rooster') playRooster();
+  else playCue(name);
 }
 
 export function playRooster() {
   if (!ctx) return;
-  if (roosterBuf?.c === ctx) {
-    const c = ctx;
-    const src = c.createBufferSource();
-    src.buffer = roosterBuf.buf;
-    const g = c.createGain();
-    const t = c.currentTime + 0.02;
-    const end = t + Math.min(roosterBuf.buf.duration, ROOSTER_MAX_SEC);
-    g.gain.setValueAtTime(1, t);
-    g.gain.setValueAtTime(1, end - 0.4);
-    g.gain.linearRampToValueAtTime(0.0001, end);
-    src.connect(g).connect(c.destination);
-    src.start(t);
-    src.stop(end + 0.05);
-    return;
-  }
-  loadRooster();
+  if (playSample('rooster')) return;
+  loadSample('rooster');
   synthRooster();
 }
 
+/** Horoz kaydı yoksa: sentez "kuk-ku-ri-kuuu" */
 function synthRooster() {
   if (!ctx) return;
   const t = ctx.currentTime + 0.02;
