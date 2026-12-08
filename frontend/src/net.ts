@@ -56,7 +56,9 @@ class Client {
   private ws: WebSocket | null = null;
   private listeners = new Set<() => void>();
   private retry = 0;
-  private samples: { rtt: number; offset: number }[] = [];
+  /** Saat eşitleme ölçümleri (at: yerel ölçüm zamanı) */
+  private samples: { rtt: number; offset: number; at: number }[] = [];
+  private lastPhase = '';
   private onceAfterOpen: ClientMsg[] = [];
   /** Moderatörün izlediği masa: bağlantı koparsa yeniden bağlanınca sunucuya tekrar bildirilir */
   private watched: string | null = null;
@@ -68,7 +70,10 @@ class Client {
     setInterval(() => this.ping(), 20_000);
     setInterval(() => this.checkTick(), 500);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && this.state.status === 'closed') this.connect();
+      if (document.visibilityState !== 'visible') return;
+      if (this.state.status === 'closed') this.connect();
+      // Telefon kilitten dönünce saati yeniden eşitle (uykuda yerel saat düzeltilmiş olabilir)
+      else this.syncBurst();
     });
   }
 
@@ -95,7 +100,7 @@ class Client {
       this.set({ status: 'open' });
       const saved = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null');
       this.raw({ type: 'hello', playerId: saved?.id, token: saved?.token });
-      for (let i = 0; i < 4; i++) setTimeout(() => this.ping(), i * 400);
+      this.syncBurst(6);
       const q = this.onceAfterOpen;
       this.onceAfterOpen = [];
       q.forEach((m) => this.raw(m));
@@ -124,6 +129,15 @@ class Client {
     else this.onceAfterOpen.push(msg);
   };
 
+  /**
+   * Arka arkaya birkaç ping: en kısa gidiş-dönüşlü ölçüm en doğru saat farkını verir.
+   * Bağlanınca, kilitten dönünce ve her yeni aşamada (tanışma, gece...) yapılır; böylece aynı
+   * masadaki telefonlar sıra değişimlerini aynı anda gösterir.
+   */
+  private syncBurst(n = 4) {
+    for (let i = 0; i < n; i++) setTimeout(() => this.ping(), i * 150);
+  }
+
   private ping() {
     this.raw({ type: 'ping', t: Date.now() });
   }
@@ -144,7 +158,9 @@ class Client {
     switch (m.type) {
       case 'pong': {
         const rtt = Date.now() - m.t;
-        this.samples = [...this.samples, { rtt, offset: m.serverTime - (m.t + rtt / 2) }].slice(-8);
+        const at = Date.now();
+        // Son 2 dakikanın en iyi ölçümü (eski ölçümler, yerel saat sonradan düzeltilmişse yanıltır)
+        this.samples = [...this.samples, { rtt, offset: m.serverTime - (m.t + rtt / 2), at }].filter((s) => at - s.at < 120_000).slice(-24);
         const best = [...this.samples].sort((a, b) => a.rtt - b.rtt)[0];
         this.set({ offset: best.offset });
         break;
@@ -167,6 +183,12 @@ class Client {
         break;
       case 'room': {
         const me = this.state.me;
+        // Aşama değişti: zamanlamaya bağlı ekranlar (tanışma sırası, gece sesleri) için saati tazele
+        const phaseKey = `${m.room.id}:${m.room.gameNo}:${m.room.phase}`;
+        if (phaseKey !== this.lastPhase) {
+          this.lastPhase = phaseKey;
+          if (m.room.phase === 'roles' || m.room.phase === 'intro' || m.room.phase === 'night') this.syncBurst(3);
+        }
         const mine = !!m.my && (m.my.seated || m.my.pending);
         this.set({
           rooms: { ...this.state.rooms, [m.room.id]: { room: m.room, my: m.my, mod: m.mod } },

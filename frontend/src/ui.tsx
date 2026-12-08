@@ -53,6 +53,33 @@ export function PlayerChip({ p, size = 36, extra }: { p: PublicSeat; size?: numb
 }
 
 /** Saniyede birkaç kez yenilenen sunucu saati */
+/**
+ * Sunucu zamanına göre `start`tan itibaren `stepMs`'lik dilimlerin kaçıncısındayız.
+ * Yoklama yerine bir sonraki dilim sınırına tam zamanlanır: aynı masadaki telefonlar
+ * değişimi aynı anda (saat eşitleme hassasiyetinde) gösterir.
+ */
+export function useStep(start: number, stepMs: number) {
+  const calc = () => Math.floor((client.serverNow() - start) / stepMs);
+  const [step, setStep] = useState(calc);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const s = calc();
+      setStep(s);
+      const next = start + (s + 1) * stepMs - client.serverNow();
+      t = setTimeout(tick, Math.max(15, next + 5));
+    };
+    tick();
+    // Saat farkı tazelenince yeniden hesapla
+    const unsub = client.subscribe(() => setStep(calc()));
+    return () => {
+      clearTimeout(t);
+      unsub();
+    };
+  }, [start, stepMs]);
+  return step;
+}
+
 export function useNow(intervalMs = 250) {
   const [now, setNow] = useState(client.serverNow());
   useEffect(() => {
@@ -136,10 +163,13 @@ export function useNightSounds(room: RoomView | null, enabled: boolean) {
     if (!enabled || !room?.night || room.phase !== 'night') return;
     const n = room.night;
     const base = `${room.id}-${room.gameNo}-${room.day}`;
-    // Gece başında bir kez "uyu", sonra sırayla rollerin sesi, en son horoz.
-    // Adım aralarında "uyu" çalmaz: sıradaki rolün sesi öncekine "uyu" demektir (sesler üst üste binmesin)
+    // Gece başında "uyu", sonra her rol için: rolün sesi (uyan) → adım bitince "uyu", en son horoz.
+    // Uyu kaydı (~3.4 sn) adım arasındaki 4 sn'lik boşluğa sığar, sıradaki sesle üst üste binmez.
     const events: { key: string; at: number; cue: Cue | 'rooster' }[] = [{ key: `${base}-z`, at: n.startedAt, cue: 'sleep' }];
-    n.order.forEach((kind, i) => events.push({ key: `${base}-w${i}`, at: n.stepStarts[i], cue: kind }));
+    n.order.forEach((kind, i) => {
+      events.push({ key: `${base}-w${i}`, at: n.stepStarts[i], cue: kind });
+      events.push({ key: `${base}-s${i}`, at: n.stepEnds[i], cue: 'sleep' });
+    });
     events.push({ key: `${base}-m`, at: n.endsAt, cue: 'rooster' });
     const timers: ReturnType<typeof setTimeout>[] = [];
     for (const e of events) {

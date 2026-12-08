@@ -179,7 +179,7 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
 
 /** Hastane monitörü "bip"i: telefon hoparlöründe net duyulur */
 function beep(c: AudioContext, t: number) {
-  tone(c, t, { freq: 1050, type: 'sine', dur: 0.16, gain: 0.35, attack: 0.005 });
+  tone(c, t, { freq: 1050, type: 'sine', dur: 0.16, gain: 0.25, attack: 0.005 });
 }
 
 export function playCue(cue: Cue, delaySec = 0) {
@@ -250,14 +250,53 @@ function loadSample(name: Sample): Promise<void> {
     .catch(() => {});
 }
 
-/** Kayıtlar farklı yükseklikte: tepe noktası ~0.9 olacak kazanç (en fazla 4 kat) */
+/** Tüm kayıtların eşitleneceği algılanan yükseklik (dBFS, sessiz kısımlar hariç ortalama) */
+const TARGET_DB = -14;
+
+/**
+ * Kayıtlar farklı yükseklikte: tepe noktasına göre eşitlemek kısa/sert sesleri kısık bırakıyordu.
+ * Çalınan kısmın (ilk SAMPLE_MAX_SEC) 50 ms'lik pencerelerinin -50 dB üstündekilerinin RMS'i ölçülür ve
+ * hepsi TARGET_DB'ye getirilir (en fazla +18 dB). Tepeler sınırlayıcıda (limiter) yakalanır.
+ */
 function normalGain(buf: AudioBuffer) {
-  let peak = 0;
-  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
-    const d = buf.getChannelData(ch);
-    for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
+  const len = Math.min(buf.length, Math.floor(buf.sampleRate * SAMPLE_MAX_SEC));
+  const win = Math.max(1, Math.floor(buf.sampleRate * 0.05));
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i < len; i += win) {
+    let s = 0;
+    const end = Math.min(i + win, len);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let j = i; j < end; j++) s += d[j] * d[j];
+    }
+    const ms = s / ((end - i) * buf.numberOfChannels);
+    if (ms > 1e-5) {
+      sum += ms;
+      n++;
+    }
   }
-  return peak > 0.01 ? Math.min(4, 0.9 / peak) : 1;
+  if (!n) return 1;
+  const db = 10 * Math.log10(sum / n);
+  return Math.min(8, 10 ** ((TARGET_DB - db) / 20));
+}
+
+/** Kayıtların ortak çıkışı: yükseltilen seslerin tepeleri bozulmadan kırpılsın */
+const limiters = new WeakMap<AudioContext, AudioNode>();
+function limiter(c: AudioContext): AudioNode {
+  let l = limiters.get(c);
+  if (!l) {
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -3;
+    comp.knee.value = 0;
+    comp.ratio.value = 20;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.15;
+    comp.connect(c.destination);
+    limiters.set(c, comp);
+    l = comp;
+  }
+  return l;
 }
 
 /**
@@ -309,7 +348,7 @@ function playSample(name: Sample, delaySec = 0): boolean {
   g.gain.setValueAtTime(s.gain, t);
   g.gain.setValueAtTime(s.gain, Math.max(t, end - 0.4));
   g.gain.linearRampToValueAtTime(0.0001, end);
-  src.connect(g).connect(c.destination);
+  src.connect(g).connect(limiter(c));
   src.start(t);
   src.stop(end + 0.05);
   return true;

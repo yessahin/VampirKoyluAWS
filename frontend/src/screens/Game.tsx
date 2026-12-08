@@ -22,7 +22,7 @@ import {
   seatName,
   useAudioReady,
   useNightSounds,
-  useNow,
+  useStep,
   useWakeLock,
 } from '../ui';
 
@@ -251,8 +251,8 @@ function RolesReveal({ room, my }: { room: RoomView; my: MyView }) {
 // ------------------------------------------------------------ tanışma
 
 function Intro({ room }: { room: RoomView }) {
-  const now = useNow(200);
-  const idx = Math.min(room.players.length - 1, Math.floor((now - room.phaseStartedAt) / (TIMING.introPerPlayerSec * 1000)));
+  const step = useStep(room.phaseStartedAt, TIMING.introPerPlayerSec * 1000);
+  const idx = Math.min(room.players.length - 1, step);
   const p = room.players[Math.max(0, idx)];
   return (
     <div className="center grow">
