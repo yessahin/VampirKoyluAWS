@@ -198,40 +198,55 @@ function startNight(r: Room, ctx: Ctx) {
   r.vote = null;
   r.voteResult = null;
   const order = nightOrder(r);
-  const prepEnd = ctx.now + TIMING.nightPrepSec * 1000;
+  // Uyu → (4 sn) → vampirler uyanır (10 sn) → uyu → (4 sn) → doktor (8 sn) → uyu → (4 sn) → gözcü (8 sn) → uyu → (4 sn) → sabah
   const stepStarts: number[] = [];
-  let t = prepEnd;
+  const stepEnds: number[] = [];
+  let t = ctx.now + TIMING.nightPrepSec * 1000;
   for (const kind of order) {
     stepStarts.push(t);
     t += nightStepSecFor(kind, r.settings) * 1000;
+    stepEnds.push(t);
+    t += TIMING.nightGapSec * 1000;
   }
   r.night = {
     order,
     stepIndex: -1,
+    awake: false,
+    startedAt: ctx.now,
     stepStarts,
+    stepEnds,
     endsAt: t,
     vampirePicks: {},
     doctorTarget: null,
     seerTarget: null,
   };
   setPhase(r, 'night', null, ctx.now);
-  r.phaseEndsAt = prepEnd;
+  r.phaseEndsAt = stepStarts[0] ?? t;
 }
 
+/** Gecenin bir sonraki anı: hazırlık → adım uyanır → adım uyur → sonraki adım ... → sabah */
 function nextNightStep(r: Room, ctx: Ctx, forced: boolean) {
   const n = r.night!;
-  const k = n.stepIndex + 1;
-  if (k >= n.order.length) return resolveNight(r, ctx);
+  const k = n.stepIndex;
+  const awakeNext = !n.awake;
+  // Sıradaki planlı an: uyuyorsak sonraki uyanış (ya da sabah), uyanıksak bu adımın bitişi
+  const plannedAt = n.awake ? n.stepEnds[k] : k + 1 < n.order.length ? n.stepStarts[k + 1] : n.endsAt;
   if (forced) {
     // Moderatör erken geçirdi: kalan planı şimdiye kaydır
-    const delta = ctx.now - n.stepStarts[k];
-    for (let j = k; j < n.stepStarts.length; j++) n.stepStarts[j] += delta;
+    const delta = ctx.now - plannedAt;
+    for (let j = 0; j < n.order.length; j++) {
+      if (n.stepStarts[j] >= plannedAt) n.stepStarts[j] += delta;
+      if (n.stepEnds[j] >= plannedAt) n.stepEnds[j] += delta;
+    }
     n.endsAt += delta;
   }
-  n.stepIndex = k;
+  if (!n.awake && k + 1 >= n.order.length) return resolveNight(r, ctx);
+  if (awakeNext) n.stepIndex = k + 1;
+  n.awake = awakeNext;
   r.phaseNo += 1;
   r.phaseStartedAt = ctx.now;
-  r.phaseEndsAt = k + 1 < n.order.length ? n.stepStarts[k + 1] : n.endsAt;
+  const i = n.stepIndex;
+  r.phaseEndsAt = n.awake ? n.stepEnds[i] : i + 1 < n.order.length ? n.stepStarts[i + 1] : n.endsAt;
 }
 
 function resolveNight(r: Room, ctx: Ctx) {
@@ -543,7 +558,7 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
     }
 
     case 'nightPick': {
-      if (r.phase !== 'night' || !r.night || r.night.stepIndex < 0) fail('Şu an gece aksiyonu yok.');
+      if (r.phase !== 'night' || !r.night || r.night.stepIndex < 0 || !r.night.awake) fail('Şu an gece aksiyonu yok.');
       const n = r.night!;
       const kind = n.order[n.stepIndex];
       const me = mustAlive(r, cmd.pid);

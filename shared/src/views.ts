@@ -37,7 +37,11 @@ export interface RoomView {
   night: {
     order: NightStepKind[];
     stepIndex: number;
+    /** stepIndex adımı uyanık mı (false: herkes uyuyor) */
+    awake: boolean;
+    startedAt: number;
     stepStarts: number[];
+    stepEnds: number[];
     endsAt: number;
   } | null;
   morning: { killed: string | null } | null;
@@ -182,7 +186,15 @@ export function roomView(r: Room, viewerId: string | null): RoomView {
     ready: (r.ready ?? []).filter((id) => r.players.some((p) => p.id === id)),
     activeRoles: activeRoles(r.settings),
     night: r.night
-      ? { order: r.night.order, stepIndex: r.night.stepIndex, stepStarts: r.night.stepStarts, endsAt: r.night.endsAt }
+      ? {
+          order: r.night.order,
+          stepIndex: r.night.stepIndex,
+          awake: r.night.awake,
+          startedAt: r.night.startedAt,
+          stepStarts: r.night.stepStarts,
+          stepEnds: r.night.stepEnds,
+          endsAt: r.night.endsAt,
+        }
       : null,
     // vampiresIdle herkese gösterilmez: doktorun kurtardığı gecelerden ayırt edilmesin
     morning: r.morning ? { killed: r.morning.killed } : null,
@@ -228,7 +240,7 @@ export function myView(r: Room, pid: string): MyView {
     const idx = n.order.indexOf(role as NightStepKind);
     if (idx >= 0) {
       nightSignal = idx + 1;
-      canActNight = r.phase === 'night' && n.stepIndex === idx;
+      canActNight = r.phase === 'night' && n.stepIndex === idx && n.awake;
       if (role === 'vampire') myNightPick = n.vampirePicks[pid] ?? null;
       if (role === 'doctor') myNightPick = n.doctorTarget;
       if (role === 'seer') myNightPick = n.seerTarget;

@@ -59,9 +59,15 @@ export interface NightState {
   order: NightStepKind[];
   /** -1 = hazırlık ("gözlerini kapat"), 0..order.length-1 = adımlar */
   stepIndex: number;
-  /** Her adımın başlangıç zamanı (ms). Sinyal sesleri bu zamanlarda çalar. */
+  /** stepIndex adımı sürüyor mu (false = adım bitti, herkes uyuyor, sıradaki uyanışı bekliyor) */
+  awake: boolean;
+  /** Gecenin başı: "herkes uyusun" sesi */
+  startedAt: number;
+  /** Her adımın uyanma zamanı (ms): o rolün sesi çalar */
   stepStarts: number[];
-  /** Gecenin bitişi = sabah sinyali */
+  /** Her adımın bitişi (ms): "uyu" sesi çalar */
+  stepEnds: number[];
+  /** Gecenin bitişi = sabah (horoz) */
   endsAt: number;
   vampirePicks: Record<string, string>;
   doctorTarget: string | null;

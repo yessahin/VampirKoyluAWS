@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AVATARS, type AvatarKind, type Phase, type PublicSeat, type RoomView, type SoundId } from '@vk/shared';
+import { AVATARS, type AvatarKind, type Phase, type PublicSeat, type RoomView } from '@vk/shared';
 import { client, useNet } from './net';
 import { CharacterArt } from './avatarArt';
-import { audioReady, playRooster, playSound, playWhenReady } from './sound';
+import { type Cue, audioReady, playCue, playRooster, playWhenReady } from './sound';
 
 export const PHASE_LABEL: Record<Phase, string> = {
   lobby: 'Bekleme',
@@ -123,20 +123,21 @@ const played = new Set<string>();
 
 /**
  * Gece sinyallerini sunucunun planladığı zamanlarda çalar.
- * Herkesin telefonunda aynı anda, aynı ses çalar (rol farkı yok).
+ * Herkesin telefonunda aynı anda aynı ses çalar: "uyu", sıradaki rolün sesi, tekrar "uyu"...
  * Sabah sinyali: horoz ötüşü.
  */
 export function useNightSounds(room: RoomView | null, enabled: boolean) {
   useEffect(() => {
     if (!enabled || !room?.night || room.phase !== 'night') return;
-    const sound: SoundId = room.settings.sound;
     const n = room.night;
-    const events: { key: string; at: number; times: number; rooster?: boolean }[] = n.stepStarts.map((at, i) => ({
-      key: `${room.id}-${room.gameNo}-${room.day}-s${i}`,
-      at,
-      times: 1,
-    }));
-    events.push({ key: `${room.id}-${room.gameNo}-${room.day}-m`, at: n.endsAt, times: 3, rooster: true });
+    const base = `${room.id}-${room.gameNo}-${room.day}`;
+    // uyu → rolün sesi → uyu → ... → horoz
+    const events: { key: string; at: number; cue: Cue | 'rooster' }[] = [{ key: `${base}-z`, at: n.startedAt, cue: 'sleep' }];
+    n.order.forEach((kind, i) => {
+      events.push({ key: `${base}-w${i}`, at: n.stepStarts[i], cue: kind });
+      events.push({ key: `${base}-z${i}`, at: n.stepEnds[i], cue: 'sleep' });
+    });
+    events.push({ key: `${base}-m`, at: n.endsAt, cue: 'rooster' });
     const timers: ReturnType<typeof setTimeout>[] = [];
     for (const e of events) {
       if (played.has(e.key)) continue;
@@ -149,14 +150,14 @@ export function useNightSounds(room: RoomView | null, enabled: boolean) {
         setTimeout(() => {
           if (played.has(e.key)) return;
           played.add(e.key);
-          playWhenReady(() => (e.rooster ? playRooster() : playSound(sound, e.times)));
+          playWhenReady(() => (e.cue === 'rooster' ? playRooster() : playCue(e.cue)));
           // Android: ses kısıksa ya da sessizdeyse titreşim de uyarsın (iPhone tarayıcıları desteklemez)
-          navigator.vibrate?.(Array.from({ length: e.times }, () => [300, 150]).flat());
+          if (e.cue !== 'sleep') navigator.vibrate?.([300, 150, 300]);
         }, Math.max(0, delay)),
       );
     }
     return () => timers.forEach(clearTimeout);
-  }, [enabled, room?.id, room?.phase, room?.gameNo, room?.day, room?.night?.stepStarts.join(','), room?.night?.endsAt]);
+  }, [enabled, room?.id, room?.phase, room?.gameNo, room?.day, room?.night?.stepStarts.join(','), room?.night?.stepEnds.join(','), room?.night?.endsAt]);
 }
 
 /** Ekranın kapanmasını engelle (destekleyen tarayıcılarda) */

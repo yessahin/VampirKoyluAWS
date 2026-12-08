@@ -114,9 +114,13 @@ describe('gece', () => {
     const g = new Game(8).start(ROLES8).tickUntil('night');
     const n = g.room.night!;
     expect(n.order).toEqual(['vampire', 'doctor', 'seer']);
-    expect(n.stepStarts[1] - n.stepStarts[0]).toBe(g.room.settings.nightStepSec * 1000);
-    expect(n.stepStarts[2] - n.stepStarts[1]).toBe(10_000);
-    expect(n.endsAt - n.stepStarts[2]).toBe(10_000);
+    // uyu → 4 sn → vampir 10 sn → uyu → 4 sn → doktor 8 sn → uyu → 4 sn → gözcü 8 sn → uyu → 4 sn → sabah
+    expect(n.stepStarts[0] - n.startedAt).toBe(4_000);
+    expect(n.stepEnds[0] - n.stepStarts[0]).toBe(10_000);
+    expect(n.stepStarts[1] - n.stepEnds[0]).toBe(4_000);
+    expect(n.stepEnds[1] - n.stepStarts[1]).toBe(8_000);
+    expect(n.stepEnds[2] - n.stepStarts[2]).toBe(8_000);
+    expect(n.endsAt - n.stepEnds[2]).toBe(4_000);
     expect(myView(g.room, 'p2').nightSignal).toBe(2);
     expect(myView(g.room, 'p4').nightSignal).toBeNull();
   });
@@ -178,12 +182,26 @@ describe('gece', () => {
 
   it('moderatör erken geçirince kalan sinyal planı kayar', () => {
     const g = new Game(8).start(ROLES8).tickUntil('night', 0);
-    const before = [...g.room.night!.stepStarts];
+    const b = g.room.night!;
+    const before = { starts: [...b.stepStarts], ends: [...b.stepEnds], endsAt: b.endsAt };
     g.now += 5_000;
     g.do({ t: 'advance', by: 'mod' });
-    const after = g.room.night!.stepStarts;
-    expect(after[1]).toBe(g.now);
-    expect(after[2] - after[1]).toBe(before[2] - before[1]);
+    const n = g.room.night!;
+    // vampir adımı hemen biter (uyu), kalan plan aynı aralıklarla öne kayar
+    expect(n.stepIndex).toBe(0);
+    expect(n.awake).toBe(false);
+    expect(n.stepEnds[0]).toBe(g.now);
+    expect(n.stepStarts[0]).toBe(before.starts[0]);
+    expect(n.stepStarts[1] - n.stepEnds[0]).toBe(before.starts[1] - before.ends[0]);
+    expect(n.endsAt - n.stepStarts[1]).toBe(before.endsAt - before.starts[1]);
+  });
+
+  it('adım bitince uyku arasında seçim yapılamaz', () => {
+    const g = new Game(8).start(ROLES8).tickUntil('night', 0);
+    g.tick();
+    expect(g.room.night!.awake).toBe(false);
+    expect(myView(g.room, 'p0').canActNight).toBe(false);
+    expectError(g, { t: 'nightPick', pid: 'p0', target: 'p4' }, /gece aksiyonu yok/);
   });
 });
 

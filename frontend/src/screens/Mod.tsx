@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
   LIMITS,
-  SOUNDS,
   STEP_INFO,
   suggestedVampires,
   type ModCommand,
   type Settings,
 } from '@vk/shared';
 import { client, useNet, type RoomState } from '../net';
-import { playSound, unlockAudio } from '../sound';
 import { Avatar, Confirm, Countdown, PHASE_LABEL } from '../ui';
 import { AvatarPicker } from './AvatarPicker';
 import { Register } from './Entry';
@@ -99,7 +97,7 @@ function ModHome({ onManage }: { onManage: (id: string) => void }) {
               <b>{r.name}</b>
               <br />
               <small className="muted">
-                {SOUNDS.find((s) => s.id === r.sound)?.name} sesi · açan: {r.createdBy}
+                açan: {r.createdBy}
               </small>
             </span>
             <span className="col-end">
@@ -170,7 +168,10 @@ function ManageRoom({ roomId, onBack }: { roomId: string; onBack: () => void }) 
             <span>
               {room.day > 0 && `${room.day}. gün · `}
               {PHASE_LABEL[room.phase]}
-              {room.phase === 'night' && room.night && room.night.stepIndex >= 0 && ` · ${room.night.stepIndex + 1}/${room.night.order.length}. sinyal (${STEP_INFO[room.night.order[room.night.stepIndex]].name})`}
+              {room.phase === 'night' &&
+                room.night &&
+                room.night.stepIndex >= 0 &&
+                ` · ${STEP_INFO[room.night.order[room.night.stepIndex]].name} ${room.night.awake ? 'uyanık' : 'uyudu'}`}
             </span>
             <Countdown endsAt={room.phaseEndsAt} />
           </div>
@@ -336,7 +337,7 @@ function SettingsForm({
       {toggle('seer', 'Gözcü')}
       {toggle('jester', 'Soytarı')}
       <hr />
-      {num('nightStepSec', 'Vampir adımı süresi (doktor/gözcü 10 sn)', { min: 10, max: 60, step: 5, unit: 'sn' })}
+      {num('nightStepSec', 'Vampir adımı süresi (doktor/gözcü 8 sn)', { min: 10, max: 60, step: 5, unit: 'sn' })}
       {num('discussionSec', 'Tartışma süresi', { min: 60, max: 600, step: 30, unit: 'dk', div: 60 })}
       {num('voteSec', 'Oylama süresi', { min: 10, max: 120, step: 5, unit: 'sn' })}
       <hr />
@@ -353,25 +354,6 @@ function SettingsForm({
       <hr />
       {num('extendSec', 'Uzatma miktarı', { min: 30, max: 180, step: 30, unit: 'sn' })}
       {num('maxExtends', 'En fazla uzatma', { min: 0, max: 5, step: 1, unit: 'kez' })}
-      <hr />
-      <label className="setting">
-        <span>Masa sesi</span>
-        <select value={s.sound} onChange={(e) => onChange({ sound: e.target.value as Settings['sound'] })}>
-          {SOUNDS.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button
-        onClick={async () => {
-          await unlockAudio();
-          playSound(s.sound, 1, 1);
-        }}
-      >
-        🔔 Sesi dinle
-      </button>
     </div>
   );
 }

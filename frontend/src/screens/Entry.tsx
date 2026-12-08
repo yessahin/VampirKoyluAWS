@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { AVATARS } from '@vk/shared';
 import { Avatar, PHASE_LABEL } from '../ui';
 import { client, useNet } from '../net';
+import { NightHelp } from '../NightGuide';
 
 export function Register({ title = 'Vampir Köylü' }: { title?: string }) {
   const [name, setName] = useState('');
@@ -64,7 +65,10 @@ export function Lobby({ onChangeAvatar }: { onChangeAvatar?: () => void }) {
           </a>
         )}
       </header>
-      <h2>Açık masalar</h2>
+      <div className="row-between">
+        <h2>Açık masalar</h2>
+        <NightHelp />
+      </div>
       <p className="muted">Oturduğun masayı seç. Masanın moderatörü seni onaylayacak.</p>
       {open.length === 0 && <div className="card muted">Henüz açık masa yok. Moderatörlerin masa açmasını bekle.</div>}
       <div className="stack">

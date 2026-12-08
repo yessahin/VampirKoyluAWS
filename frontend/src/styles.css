@@ -162,9 +162,17 @@ button.drafting { border: 2px dashed var(--accent); background: #2c2540; }
 .topbar-right .small-btn { padding: 4px 10px; flex-shrink: 0; }
 .vote-confirm { align-items: center; }
 
-.bell-order { list-style: none; padding: 0; margin: 8px 0; font-size: 1.2rem; line-height: 1.7; }
 /* Oylamada canlı: adaya oy verenlerin küçük resimleri */
 .live-voters { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 100%; animation: none; }
 .live-voter { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); animation: pop-in 0.25s ease-out; }
 .skip .live-voters { margin-top: 6px; }
 @keyframes pop-in { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* Gece akışı ve sesleri */
+.night-flow { text-align: left; margin: 10px auto; padding-left: 22px; line-height: 1.8; max-width: 340px; }
+.night-flow li.now { color: var(--accent); font-weight: 700; }
+.night-sounds { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.night-sound-row { display: flex; align-items: center; gap: 10px; text-align: left; }
+.night-sound-icon { font-size: 1.6rem; width: 32px; text-align: center; }
+.night-sound-row .small-btn { white-space: nowrap; }
+.modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow-y: auto; }
+.modal { max-width: 460px; width: 100%; margin: auto 0; display: flex; flex-direction: column; gap: 8px; }

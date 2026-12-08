@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   ROLE_INFO,
-  SOUNDS,
   STEP_INFO,
   TIMING,
   type MyView,
@@ -11,7 +10,8 @@ import {
   type RoomView,
 } from '@vk/shared';
 import { client } from '../net';
-import { playSound, unlockAudio } from '../sound';
+import { playCue, unlockAudio } from '../sound';
+import { NightSoundList } from '../NightGuide';
 import {
   Avatar,
   Confirm,
@@ -78,7 +78,7 @@ function SoundOffBanner({ room }: { room: RoomView }) {
       className="banner sound-off"
       onClick={async () => {
         await unlockAudio();
-        playSound(room.settings.sound, 1);
+        playCue('sleep');
         refresh();
       }}
     >
@@ -153,25 +153,14 @@ function Phase({ room, my }: { room: RoomView; my: MyView }) {
 
 // ------------------------------------------------------------ masa lobisi
 
-function SoundTest({ room }: { room: RoomView }) {
-  const [tested, setTested] = useState(false);
-  const name = SOUNDS.find((s) => s.id === room.settings.sound)?.name;
+function SoundTest() {
   return (
     <div className="card">
-      <b>🔔 Masanın sesi: {name}</b>
+      <b>🔔 Gece sesleri</b>
       <p className="small muted">
-        Gece herkes gözü kapalıyken bu sesle uyandırılırsın. Telefonun <b>sessiz modda olmasın</b>, ses orta seviyede olsun.
+        Gece kimin uyanacağını telefondan çalan ses söyler. Seslerini öğren; telefonun <b>sessiz modda olmasın</b>.
       </p>
-      <button
-        className="primary"
-        onClick={async () => {
-          await unlockAudio();
-          playSound(room.settings.sound, 1, 1);
-          setTested(true);
-        }}
-      >
-        {tested ? '✓ Tekrar dinle' : 'Sesi dinle'}
-      </button>
+      <NightSoundList />
     </div>
   );
 }
@@ -208,7 +197,7 @@ function RoomLobby({ room, my }: { room: RoomView; my: MyView }) {
       ) : (
         <p className="muted">Moderatör oyunu başlatana kadar bekle.</p>
       )}
-      <SoundTest room={room} />
+      <SoundTest />
       <RulesSummary room={room} />
       <div className="card">
         <b>Masadakiler ({room.players.length})</b>
@@ -280,43 +269,29 @@ function Intro({ room }: { room: RoomView }) {
 
 // ------------------------------------------------------------ gece
 
+const CUE_ICON = { vampire: '🧛', doctor: '🩺', seer: '🔮' } as const;
+
 function Night({ room, my }: { room: RoomView; my: MyView }) {
   const n = room.night!;
-  const total = n.order.length;
-  if (n.stepIndex < 0) {
-    return (
-      <div className="center grow">
-        <div className="logo">🌙</div>
-        <h1>Gece geliyor</h1>
-        <div className="card night-card">
-          <p>
-            Bu gece <b>{total} zil</b> çalacak:
-          </p>
-          <ol className="bell-order">
-            {n.order.map((k, i) => (
-              <li key={k}>
-                <b>{i + 1}. zil:</b> {STEP_INFO[k].name} uyanır
-              </li>
-            ))}
-          </ol>
-          <p className="small">Sabah: horoz öter 🐓</p>
-          {!my.alive && <p className="small muted">Sen sabaha kadar izliyorsun.</p>}
-        </div>
-        <p>Telefonu ters çevir, gözlerini kapat, başını eğ.</p>
-        <p className="warn small">🔒 Ekranı kilitleme — kilitlenirse sinyal çalmaz.</p>
-        <Countdown endsAt={room.phaseEndsAt} />
-      </div>
-    );
-  }
   if (my.canActNight) return <NightAction room={room} my={my} />;
+  const cur = n.stepIndex >= 0 ? n.order[n.stepIndex] : null;
+  const next = n.awake ? null : n.order[n.stepIndex + 1];
   return (
     <div className="center grow sleep">
-      <div className="logo">😴</div>
-      <p>Gözlerin kapalı kalsın.</p>
-      <p className="warn small">🔒 Ekranı kilitleme, sadece ters çevir.</p>
-      <p className="muted small">
-        Şu an {n.stepIndex + 1}. zil / {total} · {STEP_INFO[n.order[n.stepIndex]].name}
-      </p>
+      <div className="logo">{n.awake && cur ? CUE_ICON[cur] : '😴'}</div>
+      <h1>{n.stepIndex < 0 ? 'Gece başladı' : n.awake && cur ? `${STEP_INFO[cur].name} uyanık` : 'Herkes uyuyor'}</h1>
+      <p>Telefonu ters çevir, gözlerini kapat. Kendi sesini duyunca uyan.</p>
+      <ol className="night-flow small">
+        {n.order.map((k, i) => (
+          <li key={k} className={i === n.stepIndex && n.awake ? 'now' : ''}>
+            {CUE_ICON[k]} {STEP_INFO[k].name}
+          </li>
+        ))}
+        <li>🐓 Sabah</li>
+      </ol>
+      <p className="muted small">{next ? `Sıradaki: ${STEP_INFO[next].name}` : !n.awake && n.stepIndex >= 0 ? 'Sıradaki: sabah' : ''}</p>
+      {!my.alive && <p className="small muted">Sen sabaha kadar izliyorsun.</p>}
+      <p className="warn small">🔒 Ekranı kilitleme — kilitlenirse ses çalmaz.</p>
     </div>
   );
 }

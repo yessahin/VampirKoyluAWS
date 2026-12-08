@@ -1,7 +1,5 @@
-import type { SoundId } from '@vk/shared';
-
 /**
- * Masa sinyal sesleri — Web Audio ile sentezlenir (ses dosyası yok).
+ * Gece sesleri — Web Audio ile sentezlenir; sabah horozu gerçek kayıt.
  * Tarayıcılar sesi ancak bir dokunuştan sonra açar: unlockAudio() bir düğme tıklamasında çağrılmalı.
  */
 let ctx: AudioContext | null = null;
@@ -124,92 +122,64 @@ function noise(c: AudioContext, t: number, dur: number, gain: number, freq: numb
   s.start(t);
 }
 
-/** Her sesin yaklaşık süresi (sn) — üçlü sabah sinyalinde aralık için */
-const LENGTH: Record<SoundId, number> = {
-  bell: 1.3,
-  gong: 1.8,
-  owl: 1.1,
-  drum: 0.8,
-  chime: 0.9,
-  wolf: 1.5,
-  horn: 1.0,
-  marimba: 0.8,
-};
-
-const SYNTH: Record<SoundId, (c: AudioContext, t: number) => void> = {
-  bell: (c, t) => {
-    tone(c, t, { freq: 880, dur: 1.3, gain: 0.35 });
-    tone(c, t, { freq: 880 * 2.76, dur: 0.6, gain: 0.12 });
-    tone(c, t, { freq: 880 * 5.4, dur: 0.3, gain: 0.05 });
-  },
-  gong: (c, t) => {
-    tone(c, t, { freq: 110, dur: 1.8, gain: 0.45, attack: 0.02 });
-    tone(c, t, { freq: 167, dur: 1.4, gain: 0.2, attack: 0.02 });
-    tone(c, t, { freq: 231, dur: 1.0, gain: 0.12, attack: 0.02 });
-  },
-  owl: (c, t) => {
-    tone(c, t, { freq: 420, to: 360, dur: 0.4, gain: 0.4, attack: 0.06 });
-    tone(c, t + 0.55, { freq: 400, to: 330, dur: 0.5, gain: 0.4, attack: 0.06 });
-  },
-  drum: (c, t) => {
-    for (const dt of [0, 0.25]) {
-      tone(c, t + dt, { freq: 140, to: 50, dur: 0.35, gain: 0.7 });
-      noise(c, t + dt, 0.12, 0.25, 900);
-    }
-  },
-  chime: (c, t) => {
-    [1318, 1568, 2093].forEach((f, i) => tone(c, t + i * 0.13, { freq: f, type: 'triangle', dur: 0.5, gain: 0.22 }));
-  },
-  wolf: (c, t) => {
+/** Org sesi: birkaç harmonikli testere + alçak geçiren (vampir için) */
+function organ(c: AudioContext, t: number, freq: number, dur: number, gain: number) {
+  const f = c.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = 1800;
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.03);
+  g.gain.setValueAtTime(gain, t + dur * 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  f.connect(g).connect(c.destination);
+  for (const [mul, type] of [
+    [1, 'sawtooth'],
+    [0.5, 'square'],
+    [2, 'sine'],
+  ] as const) {
     const o = c.createOscillator();
-    const g = c.createGain();
-    const f = c.createBiquadFilter();
-    const lfo = c.createOscillator();
-    const lg = c.createGain();
-    o.type = 'sawtooth';
-    f.type = 'lowpass';
-    f.frequency.value = 1400;
-    o.frequency.setValueAtTime(320, t);
-    o.frequency.exponentialRampToValueAtTime(620, t + 0.6);
-    o.frequency.exponentialRampToValueAtTime(420, t + 1.4);
-    lfo.frequency.value = 6;
-    lg.gain.value = 12;
-    lfo.connect(lg).connect(o.frequency);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.25, t + 0.15);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
-    o.connect(f).connect(g).connect(c.destination);
+    o.type = type;
+    o.frequency.value = freq * mul;
+    o.connect(f);
     o.start(t);
-    lfo.start(t);
-    o.stop(t + 1.55);
-    lfo.stop(t + 1.55);
+    o.stop(t + dur + 0.05);
+  }
+}
+
+/** Gece sesleri: her rolün kendi sesi (her telefonda aynı anda çalar; rol bilgisi zaten herkese açık) */
+export type Cue = 'sleep' | 'vampire' | 'doctor' | 'seer';
+
+const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
+  // Herkes uyusun: yumuşak, inen ninni (sol-mi-do)
+  sleep: (c, t) => {
+    [784, 659, 523].forEach((f, i) => tone(c, t + i * 0.4, { freq: f, dur: 0.9, gain: 0.3, attack: 0.08 }));
   },
-  horn: (c, t) => {
-    const f = c.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = 1200;
-    f.connect(c.destination);
-    tone(c, t, { freq: 220, type: 'sawtooth', dur: 0.4, gain: 0.25, attack: 0.04, dest: f });
-    tone(c, t + 0.45, { freq: 330, type: 'sawtooth', dur: 0.5, gain: 0.25, attack: 0.04, dest: f });
+  // Vampirler: ürkütücü org (re minör), alçak gong ile
+  vampire: (c, t) => {
+    organ(c, t, 440, 0.14, 0.18);
+    organ(c, t + 0.16, 392, 0.14, 0.18);
+    organ(c, t + 0.32, 440, 1.1, 0.2);
+    organ(c, t + 0.32, 293.7, 1.1, 0.12);
+    organ(c, t + 0.32, 349.2, 1.1, 0.1);
+    tone(c, t + 0.32, { freq: 73, dur: 1.6, gain: 0.45, attack: 0.02 });
   },
-  marimba: (c, t) => {
-    for (const [dt, fr] of [
-      [0, 523],
-      [0.18, 659],
-      [0.36, 784],
-    ] as const) {
-      tone(c, t + dt, { freq: fr, dur: 0.4, gain: 0.35 });
-      tone(c, t + dt, { freq: fr * 4, dur: 0.08, gain: 0.08 });
-    }
+  // Doktor: hastane monitörü "bip bip bip"
+  doctor: (c, t) => {
+    for (let i = 0; i < 3; i++) tone(c, t + i * 0.45, { freq: 1050, type: 'sine', dur: 0.18, gain: 0.35, attack: 0.005 });
+  },
+  // Gözcü: büyülü, yükselen kristal arpej
+  seer: (c, t) => {
+    [1047, 1319, 1568, 1976, 2349, 2637].forEach((f, i) => {
+      tone(c, t + i * 0.09, { freq: f, type: 'triangle', dur: 1.2, gain: 0.16 });
+      tone(c, t + i * 0.09, { freq: f * 1.005, dur: 1.2, gain: 0.06 });
+    });
   },
 };
 
-/** Sesi `delaySec` saniye sonra `times` kez çal */
-export function playSound(id: SoundId, times = 1, delaySec = 0) {
+export function playCue(cue: Cue, delaySec = 0) {
   if (!ctx) return;
-  const c = ctx;
-  const gap = LENGTH[id] + 0.25;
-  for (let i = 0; i < times; i++) SYNTH[id](c, c.currentTime + 0.02 + delaySec + i * gap);
+  CUES[cue](ctx, ctx.currentTime + 0.02 + delaySec);
 }
 
 /** Horozun tek hecesi: testere dalga + boğaz rezonansı (bant geçiren) + titreşim */
@@ -249,18 +219,24 @@ let roosterBytes: Promise<ArrayBuffer | null> | null = null;
 let roosterBuf: { c: AudioContext; buf: AudioBuffer } | null = null;
 const ROOSTER_MAX_SEC = 6;
 
-function loadRooster() {
+function loadRooster(): Promise<void> {
   roosterBytes ??= fetch('/sounds/rooster.mp3')
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .catch(() => null);
   const c = ctx;
-  if (!c || roosterBuf?.c === c) return;
-  roosterBytes
+  if (!c || roosterBuf?.c === c) return Promise.resolve();
+  return roosterBytes
     .then((b) => (b ? c.decodeAudioData(b.slice(0)) : null))
     .then((buf) => {
       if (buf && ctx === c) roosterBuf = { c, buf };
     })
     .catch(() => {});
+}
+
+/** Dinleme düğmeleri için: kayıt yüklenince horozu çal */
+export async function previewRooster() {
+  await loadRooster();
+  playRooster();
 }
 
 export function playRooster() {

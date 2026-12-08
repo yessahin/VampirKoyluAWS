@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS: Settings = {
   doctor: true,
   seer: true,
   jester: false,
-  nightStepSec: 15,
+  nightStepSec: 10,
   discussionSec: 180,
   voteSec: 20,
   revealOnDeath: true,
@@ -23,7 +23,9 @@ export const TIMING = {
   /** Oyun başında herkesin rolüne (basılı tutarak) bakma süresi */
   roleRevealSec: 10,
   introPerPlayerSec: 4.5,
-  nightPrepSec: 8,
+  /** Gece başında "uyu" sesi ile ilk uyanış arası; her "uyu" sesinden sonraki uyanışa kadar da aynı */
+  nightPrepSec: 4,
+  nightGapSec: 4,
   morningSec: 12,
   voteResultSec: 12,
   /** İstemci saat farkı toleransı: tick bu kadar erken gelse de kabul edilir */
@@ -72,7 +74,7 @@ export const STEP_INFO: Record<NightStepKind, { name: string; verb: string }> = 
 };
 
 /** Doktor ve gözcü tek kişi, karar vermesi kısa sürer: vampirlerden kısa adım */
-export const SOLO_STEP_SEC = 10;
+export const SOLO_STEP_SEC = 8;
 export function nightStepSecFor(kind: NightStepKind, s: Pick<Settings, 'nightStepSec'>): number {
   return kind === 'vampire' ? s.nightStepSec : Math.min(s.nightStepSec, SOLO_STEP_SEC);
 }
