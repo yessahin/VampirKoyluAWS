@@ -22,11 +22,11 @@ export const DEFAULT_SETTINGS: Settings = {
 export const TIMING = {
   /** Oyun başında herkesin rolüne (basılı tutarak) bakma süresi */
   roleRevealSec: 10,
-  introPerPlayerSec: 4.5,
+  introPerPlayerSec: 3.375,
   /** Gece başında "uyu" sesi ile ilk uyanış arası; her "uyu" sesinden sonraki uyanışa kadar da aynı */
   nightPrepSec: 4,
   nightGapSec: 4,
-  morningSec: 12,
+  morningSec: 7,
   voteResultSec: 12,
   /** İstemci saat farkı toleransı: tick bu kadar erken gelse de kabul edilir */
   tickToleranceMs: 400,
@@ -56,9 +56,9 @@ export const ROLE_INFO: Record<Role, { name: string; team: 'village' | 'vampires
     desc: 'Her gece bir kişiyi koru. Vampirler onu seçerse ölmez. Aynı kişiyi art arda iki gece koruyamazsın.',
   },
   seer: {
-    name: 'Gözcü',
+    name: 'Avcı',
     team: 'village',
-    desc: 'Her gece bir kişinin rolünü öğren. Bilgini dikkatli kullan.',
+    desc: 'Her gece birinin izini sür ve rolünü öğren. Bilgini dikkatli kullan.',
   },
   jester: {
     name: 'Soytarı',
@@ -70,10 +70,10 @@ export const ROLE_INFO: Record<Role, { name: string; team: 'village' | 'vampires
 export const STEP_INFO: Record<NightStepKind, { name: string; verb: string }> = {
   vampire: { name: 'Vampirler', verb: 'Kurbanı seç' },
   doctor: { name: 'Doktor', verb: 'Korunacak kişiyi seç' },
-  seer: { name: 'Gözcü', verb: 'Sorgulanacak kişiyi seç' },
+  seer: { name: 'Avcı', verb: 'İzini süreceğin kişiyi seç' },
 };
 
-/** Doktor ve gözcü tek kişi, karar vermesi kısa sürer: vampirlerden kısa adım */
+/** Doktor ve avcı tek kişi, karar vermesi kısa sürer: vampirlerden kısa adım */
 export const SOLO_STEP_SEC = 8;
 export function nightStepSecFor(kind: NightStepKind, s: Pick<Settings, 'nightStepSec'>): number {
   return kind === 'vampire' ? s.nightStepSec : Math.min(s.nightStepSec, SOLO_STEP_SEC);

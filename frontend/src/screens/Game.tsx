@@ -224,7 +224,7 @@ function RulesSummary({ room }: { room: RoomView }) {
       <div>
         {s.vampireCount} Vampir
         {s.doctor && ' · Doktor'}
-        {s.seer && ' · Gözcü'}
+        {s.seer && ' · Avcı'}
         {s.jester && ' · Soytarı'} · Köylüler
       </div>
       <div className="muted">
@@ -269,13 +269,13 @@ function Intro({ room }: { room: RoomView }) {
 
 // ------------------------------------------------------------ gece
 
-/** Gözcünün öğrendiği: sorgulananın rolü */
+/** Avcının öğrendiği: izi sürülenin rolü */
 function seerRoleText(e: { isVampire: boolean; role: Role | null }) {
   if (e.isVampire) return '🩸 VAMPİR';
   return e.role ? ROLE_INFO[e.role].name : 'Vampir değil';
 }
 
-const CUE_ICON = { vampire: '🧛', doctor: '🩺', seer: '🔮' } as const;
+const CUE_ICON = { vampire: '🧛', doctor: '🩺', seer: '🏹' } as const;
 
 function Night({ room, my }: { room: RoomView; my: MyView }) {
   const n = room.night!;
@@ -306,7 +306,7 @@ function NightAction({ room, my }: { room: RoomView; my: MyView }) {
   const kind = room.night!.order[room.night!.stepIndex];
   const targets = room.players.filter((p) => p.alive && !(kind !== 'doctor' && p.id === my.id));
   const lastSeer = my.seerLog.find((e) => e.day === room.day);
-  // Gözcünün sorgusu geri alınamaz: dokunmak seçer, "Sorgula" gönderir
+  // Avcının seçimi geri alınamaz: dokunmak seçer, "İzini sür" gönderir
   const [seerDraft, setSeerDraft] = useState<string | null>(null);
   const confirmSeer = kind === 'seer' && !lastSeer;
   const pickedBy = (id: string) =>
@@ -364,7 +364,7 @@ function NightAction({ room, my }: { room: RoomView; my: MyView }) {
               setSeerDraft(null);
             }}
           >
-            Sorgula: {seatName(room, seerDraft)}
+            İzini sür: {seatName(room, seerDraft)}
           </button>
           <button className="small-btn" onClick={() => setSeerDraft(null)}>
             Vazgeç
@@ -403,7 +403,8 @@ function Morning({ room, my }: { room: RoomView; my: MyView }) {
       {my.vampiresIdle && (
         <p className="warn small center-text">🩸 Takımın dün gece kimseyi seçmedi (sadece vampirler görür).</p>
       )}
-      <Countdown endsAt={room.phaseEndsAt} startedAt={room.phaseStartedAt} />
+      <p className="muted small">Tartışma başlıyor</p>
+      <Countdown endsAt={room.phaseEndsAt} startedAt={room.phaseStartedAt} big />
     </div>
   );
 }

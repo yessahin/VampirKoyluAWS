@@ -7,7 +7,7 @@ const ROWS: { cue: Cue | 'rooster'; icon: string; name: string; what: string }[]
   { cue: 'sleep', icon: '😴', name: 'Uyu sesi', what: 'Gece başladı: herkes telefonu ters çevirir, gözlerini kapatır.' },
   { cue: 'vampire', icon: '🧛', name: 'Vampir sesi', what: 'Vampirler uyanır, birlikte kurbanı seçer.' },
   { cue: 'doctor', icon: '🩺', name: 'Doktor sesi', what: 'Doktor uyanır, korunacak kişiyi seçer.' },
-  { cue: 'seer', icon: '🔮', name: 'Gözcü sesi', what: 'Gözcü uyanır, birinin rolünü öğrenir.' },
+  { cue: 'seer', icon: '🏹', name: 'Avcı sesi', what: 'Avcı uyanır, birinin izini sürüp rolünü öğrenir.' },
   { cue: 'rooster', icon: '🐓', name: 'Horoz', what: 'Sabah oldu: herkes uyanır.' },
 ];
 
@@ -46,7 +46,7 @@ export function NightFlow() {
       <li>😴 Uyu sesi — gece başlar, herkes uyur</li>
       <li>{gap} sn sonra 🧛 vampir sesi — vampirler 10 sn içinde seçer, sonra uyur</li>
       <li>{gap} sn sonra 🩺 doktor sesi — doktor {SOLO_STEP_SEC} sn içinde seçer, sonra uyur</li>
-      <li>{gap} sn sonra 🔮 gözcü sesi — gözcü {SOLO_STEP_SEC} sn içinde seçer, sonra uyur</li>
+      <li>{gap} sn sonra 🏹 avcı sesi — avcı {SOLO_STEP_SEC} sn içinde seçer, sonra uyur</li>
       <li>{gap} sn sonra 🐓 horoz — sabah, herkes uyanır</li>
     </ol>
   );
@@ -76,7 +76,7 @@ export function NightHelp() {
             </p>
             <NightFlow />
             <p className="small muted">
-              Doktor ya da gözcü ölse de (rolü açıklanmadıysa) sesi çalmaya devam eder, böylece kimse öldüğünü anlamaz.
+              Doktor ya da avcı ölse de (rolü açıklanmadıysa) sesi çalmaya devam eder, böylece kimse öldüğünü anlamaz.
             </p>
             <NightSoundList />
             <p className="warn small">

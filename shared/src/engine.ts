@@ -198,7 +198,7 @@ function startNight(r: Room, ctx: Ctx) {
   r.vote = null;
   r.voteResult = null;
   const order = nightOrder(r);
-  // Uyu → (4 sn) → vampirler uyanır (10 sn) → uyu → (4 sn) → doktor (8 sn) → uyu → (4 sn) → gözcü (8 sn) → uyu → (4 sn) → sabah
+  // Uyu → (4 sn) → vampirler uyanır (10 sn) → uyu → (4 sn) → doktor (8 sn) → uyu → (4 sn) → avcı (8 sn) → uyu → (4 sn) → sabah
   const stepStarts: number[] = [];
   const stepEnds: number[] = [];
   let t = ctx.now + TIMING.nightPrepSec * 1000;
@@ -573,8 +573,8 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
         if (t!.id === r.lastProtected) fail('Aynı kişiyi art arda iki gece koruyamazsın.');
         n.doctorTarget = t!.id;
       } else {
-        if (n.seerTarget) fail('Bu gece zaten birini sorguladın.');
-        if (t!.id === me.id) fail('Kendini sorgulayamazsın.');
+        if (n.seerTarget) fail('Bu gece zaten birinin izini sürdün.');
+        if (t!.id === me.id) fail('Kendi izini süremezsin.');
         n.seerTarget = t!.id;
         r.seerLog.push({ seerId: me.id, day: r.day, target: t!.id, isVampire: t!.role === 'vampire', role: t!.role ?? undefined });
       }

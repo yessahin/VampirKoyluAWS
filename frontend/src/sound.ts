@@ -168,7 +168,7 @@ const CUES: Record<Cue, (c: AudioContext, t: number) => void> = {
   doctor: (c, t) => {
     for (let i = 0; i < 3; i++) beep(c, t + i * 0.45);
   },
-  // Gözcü: büyülü, yükselen kristal arpej
+  // Avcı (dosya yoksa): yükselen arpej
   seer: (c, t) => {
     [1047, 1319, 1568, 1976, 2349, 2637].forEach((f, i) => {
       tone(c, t + i * 0.09, { freq: f, type: 'triangle', dur: 1.2, gain: 0.16 });

@@ -146,7 +146,7 @@ describe('gece', () => {
     expectError(g, { t: 'nightPick', pid: 'p2', target: 'p4' }, /art arda/);
   });
 
-  it('gözcü sonucu sadece gözcüye görünür, gece bir kez sorgular', () => {
+  it('avcı sonucu sadece avcıya görünür, gece bir kez iz sürer', () => {
     const g = new Game(8).start(ROLES8).tickUntil('night', 2);
     g.do({ t: 'nightPick', pid: 'p3', target: 'p0' });
     expect(myView(g.room, 'p3').seerLog).toEqual([{ day: 1, target: 'p0', isVampire: true, role: 'vampire' }]);
@@ -154,7 +154,7 @@ describe('gece', () => {
     expectError(g, { t: 'nightPick', pid: 'p3', target: 'p1' }, /zaten/);
   });
 
-  it('gözcü sorguladığı kişinin tam rolünü öğrenir', () => {
+  it('avcı izini sürdüğü kişinin tam rolünü öğrenir', () => {
     const g = new Game(8).start(ROLES8).tickUntil('night', 2);
     g.do({ t: 'nightPick', pid: 'p3', target: 'p2' });
     expect(myView(g.room, 'p3').seerLog[0]).toMatchObject({ isVampire: false, role: 'doctor' });

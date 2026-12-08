@@ -79,7 +79,7 @@ export interface SeerEntry {
   day: number;
   target: string;
   isVampire: boolean;
-  /** Sorgulananın rolü (gözcü tam rolü öğrenir) */
+  /** İzi sürülenin rolü (avcı tam rolü öğrenir) */
   role?: Role;
 }
 

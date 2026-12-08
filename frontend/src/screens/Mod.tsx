@@ -334,10 +334,10 @@ function SettingsForm({
         </select>
       </label>
       {toggle('doctor', 'Doktor')}
-      {toggle('seer', 'Gözcü')}
+      {toggle('seer', 'Avcı')}
       {toggle('jester', 'Soytarı')}
       <hr />
-      {num('nightStepSec', 'Vampir adımı süresi (doktor/gözcü 8 sn)', { min: 10, max: 60, step: 5, unit: 'sn' })}
+      {num('nightStepSec', 'Vampir adımı süresi (doktor/avcı 8 sn)', { min: 10, max: 60, step: 5, unit: 'sn' })}
       {num('discussionSec', 'Tartışma süresi', { min: 60, max: 600, step: 30, unit: 'dk', div: 60 })}
       {num('voteSec', 'Oylama süresi', { min: 10, max: 120, step: 5, unit: 'sn' })}
       <hr />
