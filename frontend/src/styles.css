@@ -161,3 +161,10 @@ button.drafting { border: 2px dashed var(--accent); background: #2c2540; }
 .topbar-right { gap: 8px; text-align: right; }
 .topbar-right .small-btn { padding: 4px 10px; flex-shrink: 0; }
 .vote-confirm { align-items: center; }
+
+.bell-order { list-style: none; padding: 0; margin: 8px 0; font-size: 1.2rem; line-height: 1.7; }
+/* Oylamada canlı: adaya oy verenlerin küçük resimleri */
+.live-voters { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 100%; animation: none; }
+.live-voter { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); animation: pop-in 0.25s ease-out; }
+.skip .live-voters { margin-top: 6px; }
+@keyframes pop-in { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }

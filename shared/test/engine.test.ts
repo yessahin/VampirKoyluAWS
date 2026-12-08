@@ -110,11 +110,13 @@ describe('lobi', () => {
 });
 
 describe('gece', () => {
-  it('sıra vampir → doktor → gözcü, adımlar sabit süreli', () => {
+  it('sıra vampir → doktor → gözcü; doktor ve gözcü adımı daha kısa', () => {
     const g = new Game(8).start(ROLES8).tickUntil('night');
     const n = g.room.night!;
     expect(n.order).toEqual(['vampire', 'doctor', 'seer']);
     expect(n.stepStarts[1] - n.stepStarts[0]).toBe(g.room.settings.nightStepSec * 1000);
+    expect(n.stepStarts[2] - n.stepStarts[1]).toBe(10_000);
+    expect(n.endsAt - n.stepStarts[2]).toBe(10_000);
     expect(myView(g.room, 'p2').nightSignal).toBe(2);
     expect(myView(g.room, 'p4').nightSignal).toBeNull();
   });
@@ -225,12 +227,21 @@ describe('gündüz', () => {
     expect(roomView(g.room, 'p7').players.find((p) => p.id === 'p0')!.role).toBe('vampire');
   });
 
-  it('oylama sırasında canlı oy sayıları görünür, kimin verdiği görünmez', () => {
+  it('oylama sırasında kimin kime verdiği canlı görünür (detay açıksa)', () => {
     const g = new Game(8).start(ROLES8).night({}).tickUntil('vote');
+    g.do({ t: 'vote', pid: 'p0', target: 'p4' }).do({ t: 'vote', pid: 'p2', target: 'skip' });
+    const v = roomView(g.room, 'p5').vote!;
+    expect(v.votes).toEqual({ p0: 'p4', p2: 'skip' });
+    expect(v.tally).toEqual({ p4: 1 });
+  });
+
+  it('oy detayı kapalıysa oylama sırasında sadece sayılar görünür', () => {
+    const g = new Game(8, { showVoteDetails: false }).start(ROLES8).night({}).tickUntil('vote');
     g.do({ t: 'vote', pid: 'p0', target: 'p4' }).do({ t: 'vote', pid: 'p1', target: 'p4' }).do({ t: 'vote', pid: 'p2', target: 'skip' });
     const v = roomView(g.room, 'p5').vote!;
     expect(v.tally).toEqual({ p4: 2 });
     expect(v.skipCount).toBe(1);
+    expect(v.votes).toBeNull();
     expect(JSON.stringify(v)).not.toContain('"p0":');
   });
 

@@ -55,6 +55,8 @@ export interface RoomView {
     /** Canlı oy sayıları: aday id -> oy sayısı (kimin verdiği gizli) */
     tally: Record<string, number>;
     skipCount: number;
+    /** Oy detayları açıksa canlı olarak kim kime verdi (oy veren -> aday | 'skip'); kapalıysa null */
+    votes: Record<string, string> | null;
   } | null;
   voteResult: {
     rows: VoteTallyRow[];
@@ -203,6 +205,7 @@ export function roomView(r: Room, viewerId: string | null): RoomView {
             return acc;
           }, {}),
           skipCount: Object.values(r.vote.votes).filter((t) => t === 'skip').length,
+          votes: detail ? { ...r.vote.votes } : null,
         }
       : null,
     voteResult,

@@ -336,7 +336,7 @@ function SettingsForm({
       {toggle('seer', 'Gözcü')}
       {toggle('jester', 'Soytarı')}
       <hr />
-      {num('nightStepSec', 'Gece adımı süresi', { min: 10, max: 60, step: 5, unit: 'sn' })}
+      {num('nightStepSec', 'Vampir adımı süresi (doktor/gözcü 10 sn)', { min: 10, max: 60, step: 5, unit: 'sn' })}
       {num('discussionSec', 'Tartışma süresi', { min: 60, max: 600, step: 30, unit: 'dk', div: 60 })}
       {num('voteSec', 'Oylama süresi', { min: 10, max: 120, step: 5, unit: 'sn' })}
       <hr />

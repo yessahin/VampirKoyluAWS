@@ -1,4 +1,4 @@
-import { AVATAR_IDS, DEFAULT_SETTINGS, LIMITS, SOUNDS, TIMING } from './config';
+import { AVATAR_IDS, DEFAULT_SETTINGS, LIMITS, SOUNDS, TIMING, nightStepSecFor } from './config';
 import type { NightStepKind, Role, Room, Seat, Settings, Winner } from './types';
 
 /** Oyuncu komutları (pid = komutu gönderen oyuncu) */
@@ -199,12 +199,17 @@ function startNight(r: Room, ctx: Ctx) {
   r.voteResult = null;
   const order = nightOrder(r);
   const prepEnd = ctx.now + TIMING.nightPrepSec * 1000;
-  const stepMs = r.settings.nightStepSec * 1000;
+  const stepStarts: number[] = [];
+  let t = prepEnd;
+  for (const kind of order) {
+    stepStarts.push(t);
+    t += nightStepSecFor(kind, r.settings) * 1000;
+  }
   r.night = {
     order,
     stepIndex: -1,
-    stepStarts: order.map((_, i) => prepEnd + i * stepMs),
-    endsAt: prepEnd + order.length * stepMs,
+    stepStarts,
+    endsAt: t,
     vampirePicks: {},
     doctorTarget: null,
     seerTarget: null,

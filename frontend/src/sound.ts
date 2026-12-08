@@ -6,29 +6,62 @@ import type { SoundId } from '@vk/shared';
  */
 let ctx: AudioContext | null = null;
 
+/**
+ * iOS: ekran kilitlenip açılınca bağlam "running" görünse bile sessiz kalabiliyor (ikinci oyunda yaşandı).
+ * Bu yüzden iPhone'da sayfa arka plana gidip dönünce bağlamı "bayat" say: "Ses kapalı" uyarısı çıkar ve
+ * ilk dokunuşta yeni bir AudioContext kur (iOS sadece dokunuş içinde kurulan bağlamı açar).
+ */
+let stale = false;
+let hiddenAt = 0;
+const isIOS =
+  typeof navigator !== 'undefined' &&
+  (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1));
+
 export function audioReady() {
-  return !!ctx && ctx.state === 'running';
+  return !!ctx && ctx.state === 'running' && !stale;
 }
 
-/**
- * iOS ses bağlamını zamanla askıya alır (ekran kilidi, başka uygulama, uzun bekleme; "interrupted").
- * Askıdaysa ekrana yapılan herhangi bir dokunuşta sessizce yeniden aç, sayfaya dönülünce de dene.
- */
-function wakeAudio() {
-  if (!ctx || ctx.state === 'running') return;
-  ctx.resume().catch(() => {});
-  const b = ctx.createBuffer(1, 1, 22050);
-  const s = ctx.createBufferSource();
+function silentBlip(c: AudioContext) {
+  const b = c.createBuffer(1, 1, 22050);
+  const s = c.createBufferSource();
   s.buffer = b;
-  s.connect(ctx.destination);
+  s.connect(c.destination);
   s.start();
+}
+
+/** Eski bağlamı kapatıp yenisini kur — sadece dokunuş içinde çağrılmalı */
+function rebuild() {
+  const old = ctx;
+  ctx = new AudioContext();
+  stale = false;
+  old?.close().catch(() => {});
+  ctx.resume().catch(() => {});
+  silentBlip(ctx);
+  loadRooster();
+}
+
+/** Herhangi bir dokunuşta: bağlam askıda/bayatsa yeniden aç ya da yeniden kur */
+function wakeAudio() {
+  if (!ctx) return;
+  if (stale || ctx.state === 'closed' || (ctx.state as string) === 'interrupted') return rebuild();
+  if (ctx.state === 'running') return;
+  ctx.resume().catch(() => {});
+  silentBlip(ctx);
+  loadRooster();
 }
 if (typeof document !== 'undefined') {
   for (const ev of ['touchend', 'click', 'pointerdown', 'keydown']) document.addEventListener(ev, wakeAudio, { capture: true, passive: true });
-  document.addEventListener('visibilitychange', () => !document.hidden && wakeAudio());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hiddenAt = Date.now();
+      return;
+    }
+    if (ctx && isIOS && hiddenAt && Date.now() - hiddenAt > 1500) stale = true;
+    if (ctx && !stale && ctx.state !== 'running') ctx.resume().catch(() => {});
+  });
 }
 
-/** Ses bağlamı askıdaysa açmayı dener, açılınca çalar (iOS'ta "interrupted" sonrası dokunuşsuz da açılabilir) */
+/** Ses bağlamı askıdaysa açmayı dener, açılınca çalar */
 export function playWhenReady(play: () => void) {
   if (!ctx) return;
   if (ctx.state === 'running') return play();
@@ -48,14 +81,11 @@ export async function unlockAudio() {
       /* desteklenmiyor */
     }
   }
-  ctx ??= new AudioContext();
-  if (ctx.state !== 'running') await ctx.resume();
-  // iOS'ta bağlamı gerçekten açmak için kısa sessiz ses
-  const b = ctx.createBuffer(1, 1, 22050);
-  const s = ctx.createBufferSource();
-  s.buffer = b;
-  s.connect(ctx.destination);
-  s.start();
+  if (!ctx || stale || ctx.state === 'closed' || (ctx.state as string) === 'interrupted') rebuild();
+  const c = ctx!;
+  if (c.state !== 'running') await c.resume().catch(() => {});
+  silentBlip(c);
+  loadRooster();
 }
 
 function tone(
@@ -211,7 +241,50 @@ function crowSyllable(c: AudioContext, t: number, from: number, peak: number, to
 }
 
 /** Sabah sinyali: horoz ötüşü ("kuk-ku-ri-kuuu") */
+/**
+ * Sabah: gerçek horoz kaydı (public/sounds/rooster.mp3, Wikimedia Commons, kamu malı).
+ * Dosya baytları bir kez indirilir; her AudioContext için ayrı çözülür (iOS bağlamı yeniden kurulabilir).
+ */
+let roosterBytes: Promise<ArrayBuffer | null> | null = null;
+let roosterBuf: { c: AudioContext; buf: AudioBuffer } | null = null;
+const ROOSTER_MAX_SEC = 6;
+
+function loadRooster() {
+  roosterBytes ??= fetch('/sounds/rooster.mp3')
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .catch(() => null);
+  const c = ctx;
+  if (!c || roosterBuf?.c === c) return;
+  roosterBytes
+    .then((b) => (b ? c.decodeAudioData(b.slice(0)) : null))
+    .then((buf) => {
+      if (buf && ctx === c) roosterBuf = { c, buf };
+    })
+    .catch(() => {});
+}
+
 export function playRooster() {
+  if (!ctx) return;
+  if (roosterBuf?.c === ctx) {
+    const c = ctx;
+    const src = c.createBufferSource();
+    src.buffer = roosterBuf.buf;
+    const g = c.createGain();
+    const t = c.currentTime + 0.02;
+    const end = t + Math.min(roosterBuf.buf.duration, ROOSTER_MAX_SEC);
+    g.gain.setValueAtTime(1, t);
+    g.gain.setValueAtTime(1, end - 0.4);
+    g.gain.linearRampToValueAtTime(0.0001, end);
+    src.connect(g).connect(c.destination);
+    src.start(t);
+    src.stop(end + 0.05);
+    return;
+  }
+  loadRooster();
+  synthRooster();
+}
+
+function synthRooster() {
   if (!ctx) return;
   const t = ctx.currentTime + 0.02;
   crowSyllable(ctx, t, 520, 640, 560, 0.16, 0.5);

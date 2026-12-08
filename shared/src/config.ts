@@ -71,6 +71,12 @@ export const STEP_INFO: Record<NightStepKind, { name: string; verb: string }> = 
   seer: { name: 'Gözcü', verb: 'Sorgulanacak kişiyi seç' },
 };
 
+/** Doktor ve gözcü tek kişi, karar vermesi kısa sürer: vampirlerden kısa adım */
+export const SOLO_STEP_SEC = 10;
+export function nightStepSecFor(kind: NightStepKind, s: Pick<Settings, 'nightStepSec'>): number {
+  return kind === 'vampire' ? s.nightStepSec : Math.min(s.nightStepSec, SOLO_STEP_SEC);
+}
+
 export const SOUNDS: { id: SoundId; name: string }[] = [
   { id: 'bell', name: 'Çan' },
   { id: 'gong', name: 'Gong' },

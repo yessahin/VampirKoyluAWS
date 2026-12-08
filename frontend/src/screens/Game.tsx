@@ -163,7 +163,7 @@ function SoundTest({ room }: { room: RoomView }) {
         Gece herkes gözü kapalıyken bu sesle uyandırılırsın. Telefonun <b>sessiz modda olmasın</b>, ses orta seviyede olsun.
       </p>
       <button
-        className={tested ? '' : 'primary'}
+        className="primary"
         onClick={async () => {
           await unlockAudio();
           playSound(room.settings.sound, 1, 1);
@@ -290,16 +290,17 @@ function Night({ room, my }: { room: RoomView; my: MyView }) {
         <h1>Gece geliyor</h1>
         <div className="card night-card">
           <p>
-            Bu gece <b>{total} sinyal</b> çalacak.
+            Bu gece <b>{total} zil</b> çalacak:
           </p>
-          {my.alive && my.nightSignal ? (
-            <p className="huge-text">
-              Sen <b>{my.nightSignal}. sinyalde</b> uyan
-            </p>
-          ) : (
-            <p className="huge-text">Sabaha kadar uyu</p>
-          )}
+          <ol className="bell-order">
+            {n.order.map((k, i) => (
+              <li key={k}>
+                <b>{i + 1}. zil:</b> {STEP_INFO[k].name} uyanır
+              </li>
+            ))}
+          </ol>
           <p className="small">Sabah: horoz öter 🐓</p>
+          {!my.alive && <p className="small muted">Sen sabaha kadar izliyorsun.</p>}
         </div>
         <p>Telefonu ters çevir, gözlerini kapat, başını eğ.</p>
         <p className="warn small">🔒 Ekranı kilitleme — kilitlenirse sinyal çalmaz.</p>
@@ -314,8 +315,7 @@ function Night({ room, my }: { room: RoomView; my: MyView }) {
       <p>Gözlerin kapalı kalsın.</p>
       <p className="warn small">🔒 Ekranı kilitleme, sadece ters çevir.</p>
       <p className="muted small">
-        Şu an {n.stepIndex + 1}. sinyal / {total}
-        {my.alive && my.nightSignal ? ` · Sen ${my.nightSignal}. sinyalde uyanacaksın` : ''}
+        Şu an {n.stepIndex + 1}. zil / {total} · {STEP_INFO[n.order[n.stepIndex]].name}
       </p>
     </div>
   );
@@ -493,6 +493,14 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
     if (target !== my.myVote) act(room, { t: 'vote', target });
   };
   const nameOf = (id: string) => (id === 'skip' ? 'Pas' : (room.players.find((p) => p.id === id)?.name ?? '?'));
+  // Oy detayları açıksa her adayın üstünde ona oy verenlerin resimleri canlı görünür
+  const votersOf = (target: string) =>
+    v.votes
+      ? Object.entries(v.votes)
+          .filter(([, t]) => t === target)
+          .map(([vid]) => room.players.find((p) => p.id === vid))
+          .filter((p): p is PublicSeat => !!p)
+      : null;
   return (
     <>
       <div className="row-between">
@@ -525,6 +533,7 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
             max={max}
             leading={max > 0 && (v.tally[p.id] ?? 0) === max}
             disabled={!my.alive || p.id === my.id}
+            voters={votersOf(p.id)}
             onClick={() => pick(p.id)}
           />
         ))}
@@ -535,6 +544,7 @@ function Vote({ room, my }: { room: RoomView; my: MyView }) {
           onClick={() => pick('skip')}
         >
           Pas geç{v.skipCount > 0 ? ` (${v.skipCount})` : ''}
+          <LiveVoters voters={votersOf('skip')} />
         </button>
       )}
       {v.candidates && <p className="muted small">Sadece berabere kalanlar arasında oylama yapılıyor.</p>}
@@ -567,6 +577,7 @@ function VoteCard(props: {
   max: number;
   leading: boolean;
   disabled: boolean;
+  voters: PublicSeat[] | null;
   onClick: () => void;
 }) {
   const { p } = props;
@@ -586,9 +597,23 @@ function VoteCard(props: {
           }}
         />
       </span>
+      <LiveVoters voters={props.voters} />
       {props.voted && <span className="voted-badge">✓ oy verdi</span>}
       {props.selected && <span className="my-vote-badge">Oyum</span>}
     </button>
+  );
+}
+
+function LiveVoters({ voters }: { voters: PublicSeat[] | null }) {
+  if (!voters || voters.length === 0) return null;
+  return (
+    <span className="live-voters">
+      {voters.map((s) => (
+        <span key={s.id} className="live-voter" title={s.name}>
+          <Avatar id={s.avatar} size={22} />
+        </span>
+      ))}
+    </span>
   );
 }
 
