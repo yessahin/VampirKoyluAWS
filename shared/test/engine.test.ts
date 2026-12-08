@@ -361,7 +361,7 @@ describe('yeni oyuna hazır olma (oy birliği)', () => {
     expect(g.room.phase).toBe('ended');
     expect(g.room.ready).toEqual(['p0', 'p1', 'p2']);
     g.do({ t: 'ready', pid: 'p3', ready: true });
-    expect(g.room.phase).toBe('intro');
+    expect(g.room.phase).toBe('roles');
     expect(g.room.gameNo).toBe(2);
     expect(g.room.ready).toEqual([]);
     expect(g.room.players.every((p) => p.alive && p.role)).toBe(true);
@@ -374,7 +374,7 @@ describe('yeni oyuna hazır olma (oy birliği)', () => {
     expect(g.room.phase).toBe('ended');
     expect(g.room.ready).toEqual(['p0', 'p2']);
     g.do({ t: 'start', by: 'mod' });
-    expect(g.room.phase).toBe('intro');
+    expect(g.room.phase).toBe('roles');
   });
 
   it('hazır olmayan biri masadan ayrılınca kalanlar hazırsa başlar', () => {
@@ -384,7 +384,7 @@ describe('yeni oyuna hazır olma (oy birliği)', () => {
     for (const pid of ['p0', 'p1', 'p2', 'p3']) g.do({ t: 'ready', pid, ready: true });
     expect(g.room.phase).toBe('ended');
     g.do({ t: 'leave', pid: 'p4' });
-    expect(g.room.phase).toBe('intro');
+    expect(g.room.phase).toBe('roles');
   });
 });
 
@@ -405,5 +405,18 @@ describe('vampirler gece kimseyi seçmezse', () => {
     const g = new Game(4, settings).start(roles);
     g.night({ vampire: [['p0', 'p1']] });
     expect(myView(g.room, 'p0').vampiresIdle).toBe(false);
+  });
+});
+
+describe('oyun başı', () => {
+  it('önce 10 sn rol bakma, sonra kişi başı 6 sn tanışma, sonra gece', () => {
+    const g = new Game(8).start(ROLES8);
+    expect(g.room.phase).toBe('roles');
+    expect(g.room.phaseEndsAt! - g.room.phaseStartedAt).toBe(TIMING.roleRevealSec * 1000);
+    g.tick();
+    expect(g.room.phase).toBe('intro');
+    expect(g.room.phaseEndsAt! - g.room.phaseStartedAt).toBe(8 * TIMING.introPerPlayerSec * 1000);
+    g.tick();
+    expect(g.room.phase).toBe('night');
   });
 });

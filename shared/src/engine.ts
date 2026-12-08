@@ -187,7 +187,7 @@ function startGame(r: Room, ctx: Ctx) {
   r.gameNo += 1;
   const deck = shuffle(buildDeck(r.players.length, r.settings), ctx.rand);
   r.players.forEach((p, i) => (p.role = deck[i]));
-  setPhase(r, 'intro', r.players.length * TIMING.introPerPlayerSec, ctx.now);
+  setPhase(r, 'roles', TIMING.roleRevealSec, ctx.now);
 }
 
 function startNight(r: Room, ctx: Ctx) {
@@ -327,6 +327,8 @@ function startIfAllReady(r: Room, ctx: Ctx) {
 /** Süre dolduğunda (veya moderatör "ilerlet" dediğinde) bir sonraki aşamaya geç */
 function timeout(r: Room, ctx: Ctx, forced: boolean) {
   switch (r.phase) {
+    case 'roles':
+      return setPhase(r, 'intro', r.players.length * TIMING.introPerPlayerSec, ctx.now);
     case 'intro':
       return startNight(r, ctx);
     case 'night':
@@ -504,7 +506,7 @@ export function apply(room: Room, cmd: Cmd, ctx: Ctx): Room | null {
     }
 
     case 'extend': {
-      if (!['intro', 'morning', 'discussion', 'vote', 'voteResult'].includes(r.phase) || r.phaseEndsAt == null)
+      if (!['roles', 'intro', 'morning', 'discussion', 'vote', 'voteResult'].includes(r.phase) || r.phaseEndsAt == null)
         fail('Bu aşamada süre eklenemez.');
       const sec = clamp(cmd.sec, 10, 600, 60);
       r.phaseEndsAt = Math.max(r.phaseEndsAt!, ctx.now) + sec * 1000;

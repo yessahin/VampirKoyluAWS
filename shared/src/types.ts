@@ -2,6 +2,7 @@ export type Role = 'vampire' | 'villager' | 'doctor' | 'seer' | 'jester';
 export type NightStepKind = 'vampire' | 'doctor' | 'seer';
 export type Phase =
   | 'lobby'
+  | 'roles'
   | 'intro'
   | 'night'
   | 'morning'

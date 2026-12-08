@@ -153,3 +153,41 @@ export function playSound(id: SoundId, times = 1, delaySec = 0) {
   const gap = LENGTH[id] + 0.25;
   for (let i = 0; i < times; i++) SYNTH[id](c, c.currentTime + 0.02 + delaySec + i * gap);
 }
+
+/** Horozun tek hecesi: testere dalga + boğaz rezonansı (bant geçiren) + titreşim */
+function crowSyllable(c: AudioContext, t: number, from: number, peak: number, to: number, dur: number, gain: number) {
+  const o = c.createOscillator();
+  const f = c.createBiquadFilter();
+  const g = c.createGain();
+  const lfo = c.createOscillator();
+  const lg = c.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(from, t);
+  o.frequency.exponentialRampToValueAtTime(peak, t + dur * 0.35);
+  o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  f.type = 'bandpass';
+  f.frequency.value = 1500;
+  f.Q.value = 1.2;
+  lfo.frequency.value = 28;
+  lg.gain.value = peak * 0.025;
+  lfo.connect(lg).connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.03);
+  g.gain.setValueAtTime(gain, t + dur * 0.8);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(f).connect(g).connect(c.destination);
+  o.start(t);
+  lfo.start(t);
+  o.stop(t + dur + 0.05);
+  lfo.stop(t + dur + 0.05);
+}
+
+/** Sabah sinyali: horoz ötüşü ("kuk-ku-ri-kuuu") */
+export function playRooster() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.02;
+  crowSyllable(ctx, t, 520, 640, 560, 0.16, 0.5);
+  crowSyllable(ctx, t + 0.22, 600, 760, 680, 0.16, 0.55);
+  crowSyllable(ctx, t + 0.44, 700, 980, 900, 0.22, 0.6);
+  crowSyllable(ctx, t + 0.72, 880, 1060, 640, 0.95, 0.6);
+}

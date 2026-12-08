@@ -24,7 +24,7 @@ function modBrain(b: Bot, roomId: string, expected: number) {
     for (const p of m.mod?.pending ?? []) once('ap' + p.id, () => b.send({ type: 'mod', roomId, action: { t: 'approve', pid: p.id } }), 100);
     if (r.phase === 'lobby' && r.players.length === expected && m.mod?.startProblems.length === 0)
       once('start' + r.gameNo, () => b.send({ type: 'mod', roomId, action: { t: 'start' } }), 500);
-    if (r.phase === 'intro') once('intro' + r.phaseNo, () => b.send({ type: 'mod', roomId, action: { t: 'advance' } }), 1000);
+    if (r.phase === 'roles' || r.phase === 'intro') once('intro' + r.phaseNo, () => b.send({ type: 'mod', roomId, action: { t: 'advance' } }), 1000);
     // Gece adımlarını 3 sn sonra ilerlet (gerçek oyunda süre dolar; test hızlansın)
     if (r.phase === 'night' && r.night!.stepIndex >= 0)
       once('n' + r.phaseNo, () => b.send({ type: 'mod', roomId, action: { t: 'advance' } }), 3000);

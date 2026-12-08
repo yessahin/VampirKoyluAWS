@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AVATARS, type AvatarKind, type Phase, type PublicSeat, type RoomView, type SoundId } from '@vk/shared';
 import { client, useNet } from './net';
 import { CharacterArt } from './avatarArt';
-import { audioReady, playSound } from './sound';
+import { audioReady, playRooster, playSound } from './sound';
 
 export const PHASE_LABEL: Record<Phase, string> = {
   lobby: 'Bekleme',
+  roles: 'Roller',
   intro: 'Tanışma',
   night: 'Gece',
   morning: 'Sabah',
@@ -123,19 +124,19 @@ const played = new Set<string>();
 /**
  * Gece sinyallerini sunucunun planladığı zamanlarda çalar.
  * Herkesin telefonunda aynı anda, aynı ses çalar (rol farkı yok).
- * Sabah sinyali: masanın sesi 3 kez art arda.
+ * Sabah sinyali: horoz ötüşü.
  */
 export function useNightSounds(room: RoomView | null, enabled: boolean) {
   useEffect(() => {
     if (!enabled || !room?.night || room.phase !== 'night') return;
     const sound: SoundId = room.settings.sound;
     const n = room.night;
-    const events: { key: string; at: number; times: number }[] = n.stepStarts.map((at, i) => ({
+    const events: { key: string; at: number; times: number; rooster?: boolean }[] = n.stepStarts.map((at, i) => ({
       key: `${room.id}-${room.gameNo}-${room.day}-s${i}`,
       at,
       times: 1,
     }));
-    events.push({ key: `${room.id}-${room.gameNo}-${room.day}-m`, at: n.endsAt, times: 3 });
+    events.push({ key: `${room.id}-${room.gameNo}-${room.day}-m`, at: n.endsAt, times: 3, rooster: true });
     const timers: ReturnType<typeof setTimeout>[] = [];
     for (const e of events) {
       if (played.has(e.key)) continue;
@@ -148,7 +149,10 @@ export function useNightSounds(room: RoomView | null, enabled: boolean) {
         setTimeout(() => {
           if (played.has(e.key)) return;
           played.add(e.key);
-          if (audioReady()) playSound(sound, e.times);
+          if (audioReady()) {
+            if (e.rooster) playRooster();
+            else playSound(sound, e.times);
+          }
           // Android: ses kısıksa ya da sessizdeyse titreşim de uyarsın (iPhone tarayıcıları desteklemez)
           navigator.vibrate?.(Array.from({ length: e.times }, () => [300, 150]).flat());
         }, Math.max(0, delay)),

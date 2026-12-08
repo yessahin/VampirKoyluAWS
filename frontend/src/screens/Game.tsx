@@ -47,7 +47,7 @@ export function Game({ room, my }: { room: RoomView; my: MyView }) {
       </header>
       {inGame && my.alive && <SoundOffBanner room={room} />}
       {inGame && !my.alive && <div className="banner dead">💀 Öldün. Konuşma, gözlerini gece kapalı tut. Oyunu izleyebilirsin.</div>}
-      {inGame && my.role && room.phase !== 'intro' && !night && <RoleCard my={my} room={room} />}
+      {inGame && my.role && room.phase !== 'roles' && room.phase !== 'intro' && !night && <RoleCard my={my} room={room} />}
       <Phase room={room} my={my} />
     </div>
   );
@@ -113,6 +113,8 @@ function Phase({ room, my }: { room: RoomView; my: MyView }) {
   switch (room.phase) {
     case 'lobby':
       return <RoomLobby room={room} my={my} />;
+    case 'roles':
+      return <RolesReveal room={room} my={my} />;
     case 'intro':
       return <Intro room={room} />;
     case 'night':
@@ -230,6 +232,20 @@ function RulesSummary({ room }: { room: RoomView }) {
   );
 }
 
+// ------------------------------------------------------------ roller
+
+/** Oyun başı: herkes rolüne basılı tutarak gizlice bakar, sonra tanışma turu başlar */
+function RolesReveal({ room, my }: { room: RoomView; my: MyView }) {
+  return (
+    <div className="center grow roles-reveal">
+      <p className="muted">Roller dağıtıldı — kimse kimsenin rolünü bilmiyor</p>
+      <Countdown endsAt={room.phaseEndsAt} big />
+      {my.role ? <RoleCard my={my} room={room} /> : <p className="muted">Bu oyunda rolün yok, izliyorsun.</p>}
+      <p className="small muted">Ekranı kimseye gösterme. Süre bitince tanışma turu başlayacak.</p>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------ tanışma
 
 function Intro({ room }: { room: RoomView }) {
@@ -270,7 +286,7 @@ function Night({ room, my }: { room: RoomView; my: MyView }) {
           ) : (
             <p className="huge-text">Sabaha kadar uyu</p>
           )}
-          <p className="small">Sabah: masanın sesi 3 kez art arda çalar.</p>
+          <p className="small">Sabah: horoz öter 🐓</p>
         </div>
         <p>Telefonu ters çevir, gözlerini kapat, başını eğ.</p>
         <p className="warn small">🔒 Ekranı kilitleme — kilitlenirse sinyal çalmaz.</p>

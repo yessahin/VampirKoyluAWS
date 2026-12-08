@@ -20,7 +20,9 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /** Faz süreleri (sn) — moderatör ayarı olmayanlar */
 export const TIMING = {
-  introPerPlayerSec: 3,
+  /** Oyun başında herkesin rolüne (basılı tutarak) bakma süresi */
+  roleRevealSec: 10,
+  introPerPlayerSec: 6,
   nightPrepSec: 8,
   morningSec: 12,
   voteResultSec: 12,

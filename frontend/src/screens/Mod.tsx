@@ -121,7 +121,7 @@ function ManageRoom({ roomId, onBack }: { roomId: string; onBack: () => void }) 
   const { room, mod, my } = rs;
   const send = (action: ModCommand) => client.send({ type: 'mod', roomId, action });
   const pre = room.phase === 'lobby' || room.phase === 'ended';
-  const timed = ['intro', 'morning', 'discussion', 'vote', 'voteResult'].includes(room.phase);
+  const timed = ['roles', 'intro', 'morning', 'discussion', 'vote', 'voteResult'].includes(room.phase);
   const amSeated = !!my?.seated;
   const amPending = !!my?.pending;
   const join = () => client.send({ type: 'joinRoom', roomId });
