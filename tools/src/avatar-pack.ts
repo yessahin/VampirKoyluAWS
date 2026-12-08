@@ -4,6 +4,7 @@
  *   avatars/                      ← fotoğrafları buraya koy (jpg, jpeg, png, webp)
  *     Futbolcular/Kaptan.jpg      ← alt klasör = seçim ekranında grup başlığı
  *     Oyuncular/Ayşe Yıldız.png   ← dosya adı = karakter adı
+ *     Arabalar/1 Şimşek.webp      ← baştaki sayı sadece sırayı belirler, adda görünmez
  *
  *   npm run avatars
  *
@@ -42,6 +43,7 @@ const slug = (s: string) =>
 
 const cleanName = (file: string) =>
   basename(file, extname(file))
+    .replace(/^\d+[\s._-]*/, '') // "1 Şimşek McQueen" → sıra numarası adda görünmez
     .replace(/[_]+/g, ' ')
     .replace(/\s*\(\d+\)$/, '') // "foto (2)" gibi kopya ekleri
     .replace(/\s+/g, ' ')
@@ -61,10 +63,11 @@ function collect(): Entry[] {
     used.add(id);
     out.push({ id, name, group, file: `${id}.webp`, src: path });
   };
-  for (const e of readdirSync(SRC).sort((a, b) => a.localeCompare(b, 'tr'))) {
+  const byName = (a: string, b: string) => a.localeCompare(b, 'tr', { numeric: true });
+  for (const e of readdirSync(SRC).sort(byName)) {
     const p = join(SRC, e);
     if (statSync(p).isDirectory()) {
-      for (const f of readdirSync(p).sort((a, b) => a.localeCompare(b, 'tr'))) add(join(p, f), e.trim());
+      for (const f of readdirSync(p).sort(byName)) add(join(p, f), e.trim());
     } else add(p, DEFAULT_GROUP);
   }
   return out;
@@ -151,6 +154,18 @@ function loadOverrides(): Record<string, Partial<Focus>> {
   }
 }
 
+/** Fotoğrafın kenarlarını saydamlaştırır: bulanık zemine yapıştırınca sınır çizgisi görünmesin */
+async function featherEdges(buf: Buffer, W: number, H: number) {
+  const f = Math.round(Math.min(W, H) * 0.08);
+  const mask = await sharp(
+    Buffer.from(`<svg width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="black"/><rect x="${f}" y="${f}" width="${W - 2 * f}" height="${H - 2 * f}" fill="white"/></svg>`),
+  )
+    .blur(f / 2)
+    .extractChannel(0)
+    .toBuffer();
+  return sharp(await sharp(buf).removeAlpha().toBuffer()).joinChannel(mask).png().toBuffer();
+}
+
 async function render(src: string, override: Partial<Focus> | undefined) {
   const buf = await sharp(src).rotate().toBuffer(); // telefon fotoğraflarındaki EXIF yönü
   const { width: W = 0, height: H = 0 } = await sharp(buf).metadata();
@@ -162,14 +177,16 @@ async function render(src: string, override: Partial<Focus> | undefined) {
   const side = Math.max(16, Math.round(focus.boyut * Math.min(W, H)));
   const left = Math.round(focus.x * W - side / 2);
   const top = Math.round(focus.y * H - side / 2);
-  // Kutu görselden taşarsa arka plan rengiyle doldur
+  // Kutu görselden taşarsa: düz arka planı o renkle, manzaralı fotoğrafı kendisinin bulanık kopyasıyla doldur
   const pad = side;
-  const [r, g, b] = head?.bg ?? [0, 0, 0];
-  return sharp(
-    await sharp(buf)
-      .extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r, g, b } })
-      .toBuffer(),
-  )
+  const canvas = head
+    ? await sharp(buf)
+        .extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: head.bg[0], g: head.bg[1], b: head.bg[2] } })
+        .toBuffer()
+    : await sharp(await sharp(buf).resize(W + 2 * pad, H + 2 * pad, { fit: 'fill' }).blur(25).toBuffer())
+        .composite([{ input: await featherEdges(buf, W, H), left: pad, top: pad }])
+        .toBuffer();
+  return sharp(canvas)
     .extract({ left: left + pad, top: top + pad, width: side, height: side })
     .resize(256, 256);
 }
