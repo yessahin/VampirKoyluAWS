@@ -212,7 +212,7 @@ function crowSyllable(c: AudioContext, t: number, from: number, peak: number, to
 
 /** Sabah sinyali: horoz ötüşü ("kuk-ku-ri-kuuu") */
 /**
- * Sabah: gerçek horoz kaydı (public/sounds/rooster.mp3, Wikimedia Commons, kamu malı).
+ * Sabah: gerçek horoz kaydı (public/sounds/rooster.mp3, kullanıcının seçtiği kayıt).
  * Dosya baytları bir kez indirilir; her AudioContext için ayrı çözülür (iOS bağlamı yeniden kurulabilir).
  */
 let roosterBytes: Promise<ArrayBuffer | null> | null = null;
