@@ -215,7 +215,7 @@ function crowSyllable(c: AudioContext, t: number, from: number, peak: number, to
 type Sample = Cue | 'rooster';
 const SAMPLES: Sample[] = ['sleep', 'vampire', 'doctor', 'seer', 'rooster'];
 const sampleBytes = new Map<Sample, Promise<ArrayBuffer | null>>();
-const sampleBuf = new Map<Sample, { c: AudioContext; buf: AudioBuffer }>();
+const sampleBuf = new Map<Sample, { c: AudioContext; buf: AudioBuffer; gain: number }>();
 /** Kayıtlar en fazla bu kadar çalar (sonu yumuşakça kısılır) */
 const SAMPLE_MAX_SEC = 6;
 
@@ -233,9 +233,19 @@ function loadSample(name: Sample): Promise<void> {
     .get(name)!
     .then((b) => (b ? c.decodeAudioData(b.slice(0)) : null))
     .then((buf) => {
-      if (buf && ctx === c) sampleBuf.set(name, { c, buf });
+      if (buf && ctx === c) sampleBuf.set(name, { c, buf, gain: normalGain(buf) });
     })
     .catch(() => {});
+}
+
+/** Kayıtlar farklı yükseklikte: tepe noktası ~0.9 olacak kazanç (en fazla 4 kat) */
+function normalGain(buf: AudioBuffer) {
+  let peak = 0;
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, Math.abs(d[i]));
+  }
+  return peak > 0.01 ? Math.min(4, 0.9 / peak) : 1;
 }
 
 /**
@@ -256,8 +266,8 @@ function playSample(name: Sample, delaySec = 0): boolean {
   const g = c.createGain();
   const t = c.currentTime + 0.02 + delaySec;
   const end = t + Math.min(s.buf.duration, SAMPLE_MAX_SEC);
-  g.gain.setValueAtTime(1, t);
-  g.gain.setValueAtTime(1, Math.max(t, end - 0.4));
+  g.gain.setValueAtTime(s.gain, t);
+  g.gain.setValueAtTime(s.gain, Math.max(t, end - 0.4));
   g.gain.linearRampToValueAtTime(0.0001, end);
   src.connect(g).connect(c.destination);
   src.start(t);
