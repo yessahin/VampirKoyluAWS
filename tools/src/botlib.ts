@@ -61,8 +61,13 @@ export class Bot {
     await this.open();
     this.send({ type: 'hello' });
     await this.wait((m) => m.type === 'needName');
-    this.send({ type: 'register', name: this.name });
-    await this.wait((m) => m.type === 'welcome');
+    // İsimler etkinlikte benzersiz: alınmışsa sonuna sayı ekleyip yeniden dene
+    for (let i = 0; ; i++) {
+      const res = this.wait((m) => m.type === 'welcome' || m.type === 'error');
+      this.send({ type: 'register', name: i ? `${this.name} ${Math.floor(10 + Math.random() * 90)}` : this.name });
+      if ((await res).type === 'welcome') break;
+      if (i >= 5) throw new Error(`${this.name}: kayıt olunamadı`);
+    }
     await this.chooseAvatar();
   }
   /** Boştaki karakterlerden birini kapmaya çalışır (yarış olursa yeniden dener) */

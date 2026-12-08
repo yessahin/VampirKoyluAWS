@@ -12,6 +12,7 @@ export class MemoryStore implements Store {
   results: GameResult[] = [];
   avatars = new Map<string, AvatarClaim>();
   lastSeen = new Map<string, number>();
+  names = new Map<string, string>();
 
   async getPlayer(id: string) {
     const p = this.players.get(id);
@@ -55,6 +56,12 @@ export class MemoryStore implements Store {
   async listConns() {
     return [...this.conns.values()].map(clone);
   }
+  async claimName(key: string, pid: string) {
+    const cur = this.names.get(key);
+    if (cur && cur !== pid) return false;
+    this.names.set(key, pid);
+    return true;
+  }
   async claimAvatar(c: AvatarClaim) {
     const cur = this.avatars.get(c.avatar);
     if (cur && cur.pid !== c.pid) return false;
@@ -85,6 +92,7 @@ export class MemoryStore implements Store {
     this.results = [];
     this.avatars.clear();
     this.lastSeen.clear();
+    this.names.clear();
     // bağlantılar kalır ama oyuncu/masa bağları sıfırlanır
     for (const c of this.conns.values()) {
       c.playerId = null;

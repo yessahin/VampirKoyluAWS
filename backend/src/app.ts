@@ -109,7 +109,11 @@ export class App {
 
       case 'register': {
         const name = cleanName(msg.name);
-        const p: PlayerRec = { id: newId(), token: newId(18), name, isMod: false, roomId: null, avatar: null, createdAt: this.now() };
+        const id = newId();
+        // Etkinlikte iki kişi aynı ismi alamaz (büyük/küçük harf ve boşluk farkı sayılmaz)
+        if (!(await this.store.claimName(name.toLocaleLowerCase('tr'), id)))
+          throw new GameError(`"${name}" ismi alınmış. Sonuna bir sayı ekle (ör. ${name}52).`);
+        const p: PlayerRec = { id, token: newId(18), name, isMod: false, roomId: null, avatar: null, createdAt: this.now() };
         await this.store.putPlayer(p);
         conn.playerId = p.id;
         conn.roomId = null;

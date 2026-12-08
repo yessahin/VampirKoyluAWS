@@ -18,7 +18,7 @@ const ttl = (days: number) => Math.floor(Date.now() / 1000) + days * DAY;
  * Tek tablo tasarımı (pk + sk):
  *  P#<id>  oyuncu   | R#<id> masa (version ile iyimser kilit) | C#<id> bağlantı
  *  A#<avatar> karakter sahipliği (koşullu yazımla tekil)
- *  L#<oyuncu> son görülme anı
+ *  L#<oyuncu> son görülme anı   | N#<küçük harf isim> isim sahipliği (koşullu yazımla tekil)
  *  CONFIG  ayarlar  | RESULT / <zaman>#<masa>#<oyun> istatistik
  * Masa ve bağlantı listeleri küçük (<100) olduğu için tutarlı Scan kullanılır.
  */
@@ -110,6 +110,23 @@ export class DynamoStore implements Store {
   }
   listConns() {
     return this.scanType<ConnRec>('CONN');
+  }
+
+  async claimName(key: string, pid: string) {
+    try {
+      await this.db.send(
+        new PutCommand({
+          TableName: this.table,
+          Item: { pk: `N#${key}`, sk: '-', t: 'NAME', pid, ttl: ttl(3) },
+          ConditionExpression: 'attribute_not_exists(pk) OR pid = :pid',
+          ExpressionAttributeValues: { ':pid': pid },
+        }),
+      );
+      return true;
+    } catch (e) {
+      if ((e as Error).name === 'ConditionalCheckFailedException') return false;
+      throw e;
+    }
   }
 
   async claimAvatar(c: AvatarClaim) {

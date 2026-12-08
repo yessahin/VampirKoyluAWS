@@ -47,6 +47,9 @@ export interface Store {
   deleteConn(id: string): Promise<void>;
   listConns(): Promise<ConnRec[]>;
 
+  /** İsmi (küçük harfe çevrilmiş anahtar) pid'ye ayırır; başkasındaysa false. Etkinlikte isimler benzersiz. */
+  claimName(key: string, pid: string): Promise<boolean>;
+
   /** Karakteri pid'ye ayırır; başkasındaysa false */
   claimAvatar(c: AvatarClaim): Promise<boolean>;
   /** Yalnızca pid'ye aitse bırakır */
