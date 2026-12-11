@@ -8,3 +8,12 @@ cdk.out
 avatars/*
 !avatars/BENIOKU.md
 frontend/public/avatars/
+
+# AWS kapatılırken alınan yerel yedek
+yedek/
+
+# Kendi AWS hesabına ait çıktılar (URL, hesap no)
+infra/cdk-outputs.json
+
+# Avatar paketinin ayrıca paylaşılan zip hali
+avatar-paketi.zip

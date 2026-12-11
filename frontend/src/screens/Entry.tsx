@@ -4,12 +4,13 @@ import { Avatar, PHASE_LABEL } from '../ui';
 import { client, useNet } from '../net';
 import { NightHelp } from '../NightGuide';
 
-export function Register({ title = 'Vampir Köylü' }: { title?: string }) {
+export function Register({ title = 'Vampir Köylü', tableName }: { title?: string; tableName?: string }) {
   const [name, setName] = useState('');
   return (
     <div className="screen center">
       <div className="logo">🌙</div>
       <h1>{title}</h1>
+      {tableName && <div className="pill">🪑 {tableName}</div>}
       <p className="muted">Masada herkesin seni tanıyacağı adını yaz.</p>
       <form
         className="stack"
@@ -38,7 +39,7 @@ export function SbgBadge() {
 }
 
 /** Açık masalar listesi */
-export function Lobby({ onChangeAvatar }: { onChangeAvatar?: () => void }) {
+export function Lobby({ onChangeAvatar, notice }: { onChangeAvatar?: () => void; notice?: string | null }) {
   const { me, lobby } = useNet();
   const open = lobby.filter((r) => r.phase === 'lobby' || r.phase === 'ended');
   const busy = lobby.filter((r) => !(r.phase === 'lobby' || r.phase === 'ended'));
@@ -68,6 +69,7 @@ export function Lobby({ onChangeAvatar }: { onChangeAvatar?: () => void }) {
         <h2>Açık masalar</h2>
         <NightHelp />
       </div>
+      {notice && <div className="card">{notice}</div>}
       <p className="muted">Oturduğun masayı seç. Masanın moderatörü seni onaylayacak.</p>
       {open.length === 0 && <div className="card muted">Henüz açık masa yok. Moderatörlerin masa açmasını bekle.</div>}
       <div className="stack">

@@ -8,6 +8,7 @@ import {
 } from '@vk/shared';
 import { client, useNet, type RoomState } from '../net';
 import { Avatar, Confirm, Countdown, PHASE_LABEL, Qr } from '../ui';
+import { tableUrl } from '../tableLink';
 import { AvatarPicker } from './AvatarPicker';
 import { Register } from './Entry';
 
@@ -115,9 +116,9 @@ function ModHome({ onManage }: { onManage: (id: string) => void }) {
 }
 
 /** Oyuncuları davet: oyunun linki QR kod olarak, telefondan okutulsun */
-function InviteQr({ collapsible = false }: { collapsible?: boolean }) {
+function InviteQr({ collapsible = false, roomId, roomName }: { collapsible?: boolean; roomId?: string; roomName?: string }) {
   const [open, setOpen] = useState(!collapsible);
-  const url = `${location.origin}/`;
+  const url = roomId ? tableUrl(roomId) : `${location.origin}/`;
   if (!open)
     return (
       <button className="card" onClick={() => setOpen(true)}>
@@ -134,8 +135,12 @@ function InviteQr({ collapsible = false }: { collapsible?: boolean }) {
           </button>
         )}
       </div>
-      <p className="small muted">Oyuncular telefon kamerasıyla okutup oyuna girer, sonra masanı seçer.</p>
-      <Qr text={url} label="Vampir Köylü" />
+      <p className="small muted">
+        {roomId
+          ? 'Bu QR doğrudan bu masaya götürür: oyuncu adını ve karakterini seçince katılım isteği sana gelir.'
+          : 'Oyuncular telefon kamerasıyla okutup oyuna girer, sonra masasını seçer.'}
+      </p>
+      <Qr text={url} label={roomName ?? 'Vampir Köylü'} />
     </div>
   );
 }
@@ -261,7 +266,7 @@ function ManageRoom({ roomId, onBack }: { roomId: string; onBack: () => void }) 
         </div>
       )}
 
-      {pre && <InviteQr collapsible />}
+      {pre && <InviteQr collapsible roomId={room.id} roomName={room.name} />}
       {/* --------- oyuncular */}
       <div className="card stack">
         <div className="row-between">

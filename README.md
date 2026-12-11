@@ -39,28 +39,115 @@ Aynı Wi-Fi'daki telefonlardan `http://<bilgisayar-ip>:5173` ile girilebilir.
 
 ## AWS'ye kurulum
 
-Ön koşul: AWS CLI kimlik bilgileri, bölgede bir kez `npx cdk bootstrap`.
+Her etkinlik düzenleyen oyunu **kendi AWS hesabına** kurar; kaynaklar ve fatura o hesapta olur. Kurulum tek komutla yapılır (AWS CDK), konsolda elle bir şey oluşturmak gerekmez.
 
+### 1. Gerekli araçlar
+- **Node.js 20 veya üstü** — <https://nodejs.org> (LTS sürümü). Kontrol: `node -v`
+- **Git** — <https://git-scm.com/downloads>
+- **AWS CLI v2** — <https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html>. Kontrol: `aws --version`
+
+AWS CDK ayrıca kurulmaz; `npm install` proje içindeki sürümü getirir.
+
+### 2. AWS hesabı
+- Hesabınız yoksa: <https://aws.amazon.com/free/> üzerinden açın (kredi kartı istenir; bu oyunun maliyeti sentler düzeyindedir, bkz. [Maliyet](#maliyet)).
+- Okul/topluluk hesabı ya da kredi kodu kullanıyorsanız krediler bu hesaba tanımlı olmalı: **Billing → Credits** sayfasından kontrol edin.
+- İsteğe bağlı ama önerilir: **Billing → Budgets** ile örneğin 5 $'lık bir bütçe uyarısı kurun — <https://console.aws.amazon.com/billing/home#/budgets>.
+
+### 3. Terminalden AWS'ye giriş
+Aşağıdaki yollardan birini kullanın. Kök (root) hesabın erişim anahtarını **oluşturmayın**.
+
+- **En kolayı — `aws login`** (AWS CLI 2.32+): tarayıcı açılır, konsola girdiğiniz hesapla oturum açılır.
+  ```powershell
+  aws login
+  ```
+- **IAM Identity Center (SSO)** kullanan kurumlar için:
+  ```powershell
+  aws configure sso
+  ```
+  Ardından komutlarda `--profile <profil-adı>` ya da `$env:AWS_PROFILE="<profil-adı>"` kullanın.
+- **IAM kullanıcısı + erişim anahtarı**: IAM konsolunda bir kullanıcı açıp (yetki: `AdministratorAccess`) erişim anahtarı oluşturun, sonra `aws configure` ile girin. Etkinlikten sonra anahtarı silin.
+
+Kurulumu yapan kimliğin CloudFormation, IAM rolü, Lambda, DynamoDB, S3, CloudFront, API Gateway, Step Functions ve Secrets Manager kaynakları oluşturabilmesi gerekir; en pratiği `AdministratorAccess`.
+
+Doğru hesapta olduğunuzu kontrol edin:
 ```powershell
-npm install
-npm run deploy                 # frontend build + cdk deploy (eu-central-1)
+aws sts get-caller-identity
 ```
 
-Çıktılar (`infra/cdk-outputs.json`):
-- **SiteUrl** — QR kodun açacağı adres
-- **AdminKeyCommand** — organizatör anahtarını gösteren komut
+### 4. Bölge seçimi ve CDK hazırlığı (hesap başına bir kez)
+Varsayılan bölge **eu-central-1 (Frankfurt)**. Başka bölge isterseniz (ör. eu-west-1) her oturumda önce:
+```powershell
+$env:CDK_DEFAULT_REGION="eu-west-1"
+```
 
-Organizatör paneli: `SiteUrl/admin`. Panelde oyuncu QR'ı ve moderatör davet QR'ı (PIN'li) hazırdır.
+Kodu indirip bağımlılıkları kurun, sonra CDK'nın hesabınızda ihtiyaç duyduğu yardımcı yığını (`CDKToolkit`) oluşturun:
+```powershell
+git clone https://github.com/yessahin/VampirKoyluAWS.git
+cd VampirKoyluAWS
+npm install
+cd infra; npx cdk bootstrap; cd ..
+```
 
-Etkinlik sonrası her şeyi silmek için: `npm run destroy -w infra`.
+### 5. Avatarlar (isteğe bağlı)
+Fotoğraf paketi repoda yoktur. Elinizde zip varsa içeriğini `avatars/` klasörüne açın (bkz. `avatars/BENIOKU.md`). Klasör boşsa uygulamadaki çizili karakterler kullanılır.
+
+### 6. Kurulum
+```powershell
+npm run deploy
+```
+Bu komut avatar paketini üretir, frontend'i derler ve `cdk deploy` çalıştırır. İlk kurulum CloudFront yüzünden **5–10 dakika** sürebilir.
+
+Bitince çıktılar ekrana ve `infra/cdk-outputs.json` dosyasına yazılır:
+- **SiteUrl** — oyunun adresi (`https://xxxx.cloudfront.net`); oyuncu QR'ı bunu açar
+- **WsUrl** — oyun sunucusunun WebSocket adresi (site bunu kendisi bulur, elle kullanılmaz)
+- **AdminKeyCommand** — organizatör anahtarını gösteren komut; çıktıdaki komutu aynen çalıştırın
+
+Organizatör paneli: `SiteUrl/admin` (anahtar yukarıdaki komuttan). Panelde oyuncu QR'ı ve moderatör davet QR'ı (PIN'li) hazırdır.
+
+### 7. Güncelleme
+Kodda değişiklik yaptıktan sonra yine `npm run deploy` (hangi branch'teyseniz o kurulur, bkz. [Katkı](#katkı)). Telefonlar sayfayı yenileyince yeni sürümü alır.
+
+### 8. Etkinlikten sonra kaldırma
+```powershell
+npm run destroy -w infra
+```
+Tüm oyun kaynakları (tablo, site dosyaları dahil) silinir; oyun istatistikleri de gider. `CDKToolkit` yığını kalır, bir sonraki kurulumda tekrar kullanılır; tamamen temizlemek isterseniz CloudFormation konsolundan silebilirsiniz.
+
+### Sık karşılaşılan hatalar
+- **`Unable to resolve AWS account` / `ExpiredToken`** — oturum yok veya süresi doldu: `aws login` (ya da `aws sso login`) yapıp tekrar deneyin.
+- **`This stack uses assets, so the toolkit stack must be deployed`** — o bölgede `cdk bootstrap` yapılmamış (4. adım). Bölgeyi değiştirdiyseniz yeni bölgede de bootstrap gerekir.
+- **`AccessDenied`** — kullandığınız kimliğin yetkisi yetmiyor; 3. adımdaki yetkiyi kontrol edin.
+- Site açılıyor ama "Bağlanıyor…"da kalıyor — kurulum yarıda kalmış olabilir; `npm run deploy` komutunu tekrar çalıştırın.
 
 ### Maliyet
-50 kişilik bir etkinlik için DynamoDB on-demand, Lambda, API Gateway WebSocket ve Step Functions kullanımları serbest katman sınırları içinde ya da birkaç sent düzeyindedir. Secrets Manager ayda ~0,40 $.
+50 kişilik bir etkinlik için DynamoDB on-demand, Lambda, API Gateway WebSocket, CloudFront ve Step Functions kullanımı serbest katman sınırları içinde ya da birkaç sent düzeyindedir. Tek sabit kalem Secrets Manager: ayda ~0,40 $ (kurulu kaldığı gün sayısına göre). Etkinlikten sonra kaldırırsanız toplam maliyet genelde 0,05 $ civarındadır.
+
+### Kendi etkinliğiniz için uyarlama
+- **Logo:** Sayfa altındaki logo, oyunun geliştirildiği topluluk olan **AWS SBG**'ye aittir. Kendi etkinliğinizde de mümkünse **değiştirmeden bırakmanızı** rica ederiz; projenin kaynağı ve topluluğun tanıtımı için bir teşekkür niyetindedir. Yanına kendi logonuzu eklemek isterseniz `frontend/src/screens/Entry.tsx` içindeki `SbgBadge`'e bakın.
+- **Avatarlar:** Kullandığınız görsellerin haklarına dikkat edin.
+- `infra/cdk-outputs.json` her hesapta ayrı üretilir ve repoya girmez.
 
 ## Etkinlik akışı
 
 1. Organizatör `/admin`'e girer, moderatörlere PIN'li QR'ı okutur.
 2. Moderatörler `/mod`'dan masa açar (her masaya farklı sinyal sesi atanır), ayarları yapar.
-3. Oyuncular QR'ı okutur, adını yazar, açık masalardan kendi masasını seçer; moderatör onaylar.
+3. Oyuncular QR'ı okutur, adını yazar, açık masalardan kendi masasını seçer; moderatör onaylar. Moderatör kendi masa ekranındaki **masaya özel QR**'ı okutursa oyuncu ad ve karakter seçiminden sonra doğrudan o masaya katılım isteği gönderir.
 4. Oyuncular avatar seçer ve "Masanın sesini dinle" ile sesi açar.
 5. Moderatör oyunu başlatır: tanışma turu → gece (gözler kapalı, sıralı sinyaller) → sabah → tartışma (Bitir/Uzat) → oylama → …
+
+## Katkı
+
+Değişiklikleri `master`'a doğrudan göndermeyin: kendi branch'inizde çalışın.
+
+`npm run deploy` bilgisayarınızdaki o anki kodu kurar; hangi branch'te olduğunuz fark etmez. Yani geliştirmelerinizi kendi branch'inizde tutup kendi AWS hesabınıza oradan deploy edebilirsiniz, `master`'a almanız gerekmez. Herkesin işine yarayacak bir değişiklik olursa pull request ile önerebilirsiniz; ana repodaki yenilikleri almak için de `git merge origin/master` yeterlidir.
+
+```powershell
+git checkout -b etkinlik/sizin-adiniz        # kendi branch'iniz
+npm test; npm run typecheck
+npm run deploy                                # bu branch'teki kod kendi AWS hesabınıza kurulur
+git push -u origin etkinlik/sizin-adiniz      # değişiklikleri repoda saklayın (isterseniz PR açın)
+```
+
+## Lisans
+
+Açık kaynak değildir; kullanım koşulları için [LICENSE](LICENSE) dosyasına bakın.

@@ -1,0 +1,22 @@
+Vampir Köylü — Kullanım İzni
+
+Telif hakkı (c) 2026 Yağız Eren Şahin. Tüm hakları saklıdır.
+
+Bu depo özeldir. Depoya erişim verilen kişi ve topluluklar aşağıdaki koşullarla
+yazılımı kullanabilir ve değiştirebilir:
+
+1. Yazılım, kendi düzenledikleri ticari olmayan etkinliklerde kendi AWS (veya başka)
+   hesaplarında çalıştırılabilir. Barındırma maliyeti ve işletme sorumluluğu çalıştırana aittir.
+2. Kod değiştirilebilir. Değişikliklerin bu depoya pull request ile önerilmesi rica edilir;
+   kabul edilen katkılar bu deponun parçası olur ve aynı koşullarla kullanılır.
+3. Kod veya türevleri, telif sahibinin yazılı izni olmadan üçüncü kişilerle paylaşılamaz,
+   herkese açık yayımlanamaz, satılamaz ya da ücretli bir hizmetin parçası yapılamaz.
+4. Sayfa altındaki AWS SBG logosu, projenin kaynağını belirtmek için mümkünse değiştirilmeden
+   bırakılır; yalnızca bu amaçla kullanılabilir.
+5. Avatar görselleri ve ses dosyaları gibi üçüncü kişilere ait içerikler bu izne dahil
+   değildir; kullananlar kendi içeriklerinin haklarından kendileri sorumludur.
+
+Yazılım "olduğu gibi" sunulur; açık ya da örtük hiçbir garanti verilmez. Yazılımın
+kullanımından doğan zarar, maliyet veya veri kaybından telif sahibi sorumlu tutulamaz.
+
+Bu izin, telif sahibi tarafından depo erişimi kaldırılarak geri alınabilir.
