@@ -4,7 +4,7 @@
  *   avatars/                      ← fotoğrafları buraya koy (jpg, jpeg, png, webp)
  *     Futbolcular/Kaptan.jpg      ← alt klasör = seçim ekranında grup başlığı
  *     Oyuncular/Ayşe Yıldız.png   ← dosya adı = karakter adı
- *     Arabalar/1 Şimşek.webp      ← baştaki sayı sadece sırayı belirler, adda görünmez
+ *     Korsanlar/1 Kaptan.webp      ← baştaki sayı sadece sırayı belirler, adda görünmez
  *
  *   npm run avatars
  *
@@ -43,7 +43,7 @@ const slug = (s: string) =>
 
 const cleanName = (file: string) =>
   basename(file, extname(file))
-    .replace(/^\d+[\s._-]*/, '') // "1 Şimşek McQueen" → sıra numarası adda görünmez
+    .replace(/^\d+[\s._-]*/, '') // "1 Kaptan" → sıra numarası adda görünmez
     .replace(/[_]+/g, ' ')
     .replace(/\s*\(\d+\)$/, '') // "foto (2)" gibi kopya ekleri
     .replace(/\s+/g, ' ')

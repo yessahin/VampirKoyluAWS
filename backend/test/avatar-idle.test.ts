@@ -54,7 +54,7 @@ describe('karakter sahipliğinin düşmesi', () => {
     await t.send('c2', { type: 'setAvatar', avatar: BAT });
     expect(t.last('c2', 'welcome')!.me.avatar).toBe(BAT);
 
-    // Ali dönünce karaktersiz karşılanır ve Batman Ayşe'de görünür
+    // Ali dönünce karaktersiz karşılanır ve karakter Ayşe'de görünür
     await t.app.onConnect('c3');
     await t.send('c3', { type: 'hello', playerId: ali.id, token: ali.token });
     expect(t.last('c3', 'welcome')!.me.avatar).toBeNull();

@@ -1,6 +1,7 @@
 {
   "name": "vampir-koylu",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "workspaces": [
     "shared",
     "backend",

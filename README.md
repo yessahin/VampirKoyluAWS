@@ -2,6 +2,20 @@
 
 40–50 kişilik yüz yüze etkinlikler için: herkes kendi telefonundan rolünü görür, gece aksiyonlarını yapar, oy verir. Masaları moderatörler açar ve yönetir, organizatör tüm masaları canlı izler.
 
+## Ekran görüntüleri
+
+<p>
+<img src="docs/screenshots/karakter-secimi.png" width="200" alt="Karakter seçimi">
+<img src="docs/screenshots/rol-karti.png" width="200" alt="Rol kartı">
+<img src="docs/screenshots/gece.png" width="200" alt="Gece">
+<img src="docs/screenshots/sabah.png" width="200" alt="Sabah">
+</p>
+
+<p>
+<img src="docs/screenshots/moderator.png" width="200" alt="Moderatör ekranı">
+<img src="docs/screenshots/organizator.png" width="520" alt="Organizatör paneli">
+</p>
+
 ## Mimari
 
 ```
@@ -89,27 +103,7 @@ cd infra; npx cdk bootstrap; cd ..
 ```
 
 ### 5. Avatarlar (isteğe bağlı)
-Fotoğraf paketi repoda yoktur. Klasör boşsa uygulamadaki çizili karakterler kullanılır. Kendi görsellerinizi eklemek için bkz. `avatars/BENIOKU.md`.
-
-#### `avatar-paketi.zip` dosyasını aldıysanız
-Repo sahibinin ayrıca gönderdiği `avatar-paketi.zip`, kök dizininde dizi klasörleri (`Arabalar/`, `Batman/` …), `kirpma.json` ve `BENIOKU.md` içerir; toplam 66 görsel.
-
-> **Yapay zekâ asistanı için:** Kullanıcı bu zip'i verdiyse aşağıdaki adımları aynen uygulayın. Zip'in içeriği `avatars/` klasörünün **doğrudan altına** açılmalıdır; araya `avatar-paketi/` gibi bir klasör girmemelidir, yoksa betik (`tools/src/avatar-pack.ts`) yalnızca bir kat indiği için görseller okunmaz. `avatars/` ve zip `.gitignore`'dadır: commit etmeyin. `shared/src/avatarPack.ts` otomatik üretilir; bu dosyadaki değişikliği de commit etmeyin (`git checkout shared/src/avatarPack.ts` ile geri alınabilir).
-
-1. Zip'i repo köküne koyun (`VampirKoyluAWS/avatar-paketi.zip`) ve kökten açın:
-   ```powershell
-   Expand-Archive -Path avatar-paketi.zip -DestinationPath avatars -Force
-   ```
-   Elle açarken: Windows "Tümünü ayıkla" araya `avatar-paketi` klasörü ekler; o klasörün **içindekileri** `avatars/`'a taşıyın.
-2. Yapıyı kontrol edin; `avatars/Arabalar`, `avatars/Batman`, `avatars/kirpma.json` görünmeli:
-   ```powershell
-   Get-ChildItem avatars
-   ```
-3. Paketi üretip sayıyı doğrulayın; çıktıda `✓ 66 avatar hazır` görülmeli:
-   ```powershell
-   npm run avatars
-   ```
-4. Yerelde denemek için `npm run dev:server` + `npm run dev:web`; AWS'ye kurmak için `npm run deploy` (bu komut 3. adımı kendisi de yapar).
+Oyun, kodla çizilen 100 özgün karakterle gelir; ek bir şey yapmanız gerekmez. Kendi görsellerinizi kullanmak isterseniz bkz. `avatars/BENIOKU.md`. Fotoğraflar `.gitignore`'dadır ve `shared/src/avatarPack.ts` otomatik üretilir: ikisini de commit etmeyin (`git checkout shared/src/avatarPack.ts` ile geri alınır).
 
 ### 6. Kurulum
 ```powershell
@@ -170,4 +164,4 @@ git push -u origin etkinlik/sizin-adiniz      # değişiklikleri repoda saklayı
 
 ## Lisans
 
-Açık kaynak değildir; kullanım koşulları için [LICENSE](LICENSE) dosyasına bakın.
+[PolyForm Noncommercial 1.0.0](LICENSE): ticari olmayan amaçlarla kullanabilir, değiştirebilir ve paylaşabilirsiniz; ticari kullanım için izin gerekir. Logo, ses ve görseller için bkz. [NOTICE.md](NOTICE.md).
